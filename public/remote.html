@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071a35"><title>Remote Photobooth</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:#071a35;color:#fff;font:600 17px/1.3 system-ui,sans-serif;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));overflow:hidden}
+header{display:flex;align-items:center;gap:8px;color:#ffd98a;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.dot{width:9px;height:9px;border-radius:50%;background:#4ade80;flex:none}.dot.off{background:#f87171}
+#hint{font-size:22px;font-weight:700;margin:14px 0 0}#sub{margin:4px 0 0;opacity:.7;font-weight:500;font-size:15px}
+#m{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding-top:12px}
+button,a.btn{appearance:none;border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:18px;font:700 19px system-ui;color:#fff;background:rgba(255,255,255,.1);text-align:center;text-decoration:none;display:block;width:100%;touch-action:manipulation;transition:transform .08s}
+button:active,a.btn:active{transform:scale(.97)}
+.main{background:linear-gradient(135deg,#f6d9a0,#e0b062);color:#2a1a00;border:0;font-size:22px;padding:22px}
+.wa{background:#22c55e;border:0;color:#04200d;font-size:20px}
+.row{display:flex;gap:10px}.row>*{flex:1}.big{font-size:34px;padding:22px}
+.small{padding:12px;font-size:15px;font-weight:600;background:none}
+#pv{flex:1;min-height:0;overflow:hidden;border-radius:14px;background:#0e2748;touch-action:none;position:relative}#pv img{width:100%;height:100%;object-fit:contain;transform-origin:0 0;user-select:none;-webkit-user-drag:none}img.p{width:100%;flex:0 1 auto;min-height:0;object-fit:contain;border-radius:14px;background:#0e2748;max-height:46dvh}
+input{width:100%;padding:16px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:600 20px system-ui;outline:0}
+input::placeholder{color:rgba(255,255,255,.45)}.sub2{margin:-4px 0 0;opacity:.7;font-size:13px;font-weight:500;text-align:center}.err{color:#fca5a5;font-size:14px;margin:0}.ok{color:#86efac;font-size:16px;text-align:center;margin:0}
+</style></head><body>
+<header><i class="dot" id="dot"></i>Remote photobooth</header><div id="hint">Menghubungkan…</div><p id="sub"></p>
+<main id="m"></main>
+<script>
+const t=new URLSearchParams(location.search).get('t')||'';let S={screen:'welcome'},WA='',k='',sent=false,busy=false,err='';
+const $=s=>document.querySelector(s);
+const send=c=>{navigator.vibrate&&navigator.vibrate(20);fetch('/api/remote.php?a=cmd&t='+t,{method:'POST',body:JSON.stringify({c})}).catch(()=>{})};
+const b=(l,c,cls='')=>`<button class="${cls}" data-c="${c}">${l}</button>`;
+function view(s){const sc=s.screen;
+ if(sc==='welcome')return['Selamat datang!','Tekan mulai untuk berfoto',b('MULAI','ok','main')];
+ if(sc==='count')return['Mau berapa foto?','',`<div class="row">${(s.counts.length?s.counts:[2,3,4]).map(n=>b(n,'count:'+n,'big')).join('')}</div>`+b('← Kembali','back','small')];
+ if(sc==='frames')return['Pilih frame',s.label||'',`<div class="row">${b('◀','prev','big')}${b('▶','next','big')}</div>`+b('PILIH FRAME INI','ok','main')+b('← Kembali','back','small')];
+ if(sc==='camera')return['Siap berpose?','Lihat layar kios',b('📸 MULAI FOTO','ok','main')+b('← Kembali','back','small')];
+ if(sc==='editor')return['Pilih filter di layar','lalu simpan',b('SIMPAN & LANJUT','ok','main')+b('← Kembali','back','small')];
+ if(sc==='share'||sc==='success'){
+  const img=s.prev?`<div class="pv" id="pv"><img src="${s.prev}" alt="Fotomu" draggable="false"></div><p class="sub2">Cubit untuk zoom · ketuk dua kali untuk memperbesar</p>`:'<p>Menyiapkan foto…</p>';
+  const wa=WA&&s.code?`<a class="btn wa" href="https://wa.me/${WA}?text=${encodeURIComponent('Halo! 👋\n(kode foto: '+s.code+')\nTekan KIRIM ya, momen fotomu langsung dikirim ke chat ini. 📸')}">Kirim foto ke WhatsApp</a><p class="sub2">Tekan KIRIM di WhatsApp, fotomu langsung masuk.</p>`
+   :sent?'<p class="ok">✓ Foto dikirim ke WhatsApp kamu</p>':`<input id="wa" type="tel" inputmode="numeric" placeholder="Nomor WhatsApp, mis. 0812…" autocomplete="tel">${err?`<p class="err">${err}</p>`:''}<button class="wa" id="sw">${busy?'Mengirim…':'Kirim foto ke WhatsApp'}</button>`;
+  return['Fotomu sudah siap!','',img+wa]}
+ return['Lihat layar kios','',''];}
+function draw(){const key=JSON.stringify(S)+sent+busy+err;if(key===k)return;
+ const keep=$('#wa')?.value||'',foc=document.activeElement?.id==='wa';k=key;const[h,sub,x]=view(S);$('#hint').textContent=h;$('#sub').textContent=sub;$('#m').innerHTML=x;
+ document.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>send(e.dataset.c));
+ const w=$('#wa');if(w){w.value=keep;if(foc)w.focus();w.oninput=()=>{err=''}}zoom();const sw=$('#sw');if(sw)sw.onclick=sendWA}
+function zoom(){const v=$('#pv');if(!v)return;const im=v.firstElementChild;let sc=1,x=0,y=0,P=new Map(),d0=0,sc0=1,last=0;
+ const fit=()=>{const w=v.clientWidth,h=v.clientHeight;x=Math.min(0,Math.max(w-w*sc,x));y=Math.min(0,Math.max(h-h*sc,y));im.style.transform='translate('+x+'px,'+y+'px) scale('+sc+')'};
+ const at=(cx,cy,ns)=>{const r=v.getBoundingClientRect(),px=cx-r.left,py=cy-r.top;x=px-(px-x)*ns/sc;y=py-(py-y)*ns/sc;sc=ns;fit()};
+ v.onpointerdown=e=>{v.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size===2){const a=[...P.values()];d0=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);sc0=sc}
+  const n=Date.now();if(P.size===1&&n-last<300)at(e.clientX,e.clientY,sc>1.2?1:2.5);last=n};
+ v.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];
+  if(P.size===2){P.set(e.pointerId,n);const a=[...P.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);at((a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2,Math.min(5,Math.max(1,sc0*d/d0)))}
+  else if(sc>1){x+=n[0]-o[0];y+=n[1]-o[1];P.set(e.pointerId,n);fit()}};
+ v.onpointerup=v.onpointercancel=e=>P.delete(e.pointerId)}
+async function sendWA(){const n=($('#wa').value||'').trim(),d=n.replace(/\D/g,'');
+ if(d.length<9||d.length>15){err='Nomor belum valid, periksa lagi.';k='';return draw()}
+ busy=true;err='';draw();
+ try{const r=await fetch('/api/send-whatsapp.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({whatsappNumber:n,imageUrl:S.img,id:S.pid||null})});const j=await r.json();
+  if(r.ok&&j.success)sent=true;else err=j.error||'Gagal mengirim, coba lagi.'}catch{err='Koneksi gagal, coba lagi.'}
+ busy=false;draw()}
+async function poll(){try{const r=await(await fetch('/api/remote.php?a=get&t='+t,{cache:'no-store'})).json();
+ $('#dot').className='dot'+(r.ok?'':' off');
+ if(r.ok){if(r.state&&r.state.screen){if(!['share','success'].includes(r.state.screen))sent=false,err='';S=r.state;S.counts=S.counts||[]}if(!WA&&['share','success'].includes(S.screen)&&Date.now()-waAt>4000)getWA();draw()}else if(['share','success'].includes(S.screen)){draw()}else{$('#hint').textContent='Terima kasih! 🎉';$('#sub').textContent='Sesi selesai.';$('#m').innerHTML='';k='';S={screen:'welcome'}}}
+ catch{$('#dot').className='dot off'}setTimeout(poll,['share','success'].includes(S.screen)&&!document.hidden?700:350)}
+let waAt=0;const getWA=()=>{waAt=Date.now();fetch('/api/remote.php?a=wa').then(r=>r.json()).then(r=>{if(r.n&&r.n!==WA){WA=r.n;k=''}}).catch(()=>{})};getWA();
+poll();
+</script></body></html>

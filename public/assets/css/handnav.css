@@ -1,0 +1,70 @@
+/* Kontrol sensor tangan: dimuat handnav.js hanya bila hand_control aktif. Satuan vw agar sama di 540x960 maupun TV 1080x1920. */
+#hn-cursor { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 99999; pointer-events: none; opacity: 0; transition: opacity .25s; will-change: transform; }
+#hn-cursor.hn-on { opacity: .78; }
+#hn-cursor svg { position: absolute; width: 7.5vw; height: 7.5vw; left: -3.75vw; top: -3.75vw; transform: rotate(-90deg); }
+#hn-cursor .hn-bg { fill: rgba(255,255,255,.10); stroke: rgba(255,255,255,.45); stroke-width: 3; }
+#hn-ring { fill: none; stroke: #ffd98a; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(255,217,138,.8)); }
+#hn-cursor i { position: absolute; width: 2.2vw; height: 2.2vw; left: -1.1vw; top: -1.1vw; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 1.6vw rgba(255,217,138,.9); transition: transform .15s, background .15s; }
+#hn-cursor[data-pose="pinch"] i { transform: scale(.55); background: #ffd98a; }
+#hn-cursor[data-pose="fist"] i { transform: scale(1.6); background: rgba(255,120,120,.85); }
+#hn-cursor[data-pose="palm"] i { transform: scale(1.3); background: rgba(160,220,255,.9); }
+#hn-cursor.hn-tap svg { animation: hn-tap .35s ease-out; }
+@keyframes hn-tap { 0% { transform: rotate(-90deg) scale(1); } 50% { transform: rotate(-90deg) scale(1.5); } 100% { transform: rotate(-90deg) scale(1); } }
+
+.hn-target { outline: .6vw solid rgba(255,217,138,.85) !important; outline-offset: .5vw; transition: outline .1s; }
+
+#hn-hint { position: fixed; left: 15vw; top: 1.2vh; z-index: 99998; max-width: 56vw; padding: .7vw 1.6vw; border-radius: 9vw; background: rgba(8,18,36,.6);
+  backdrop-filter: blur(6px); color: #fff; font: 600 1.9vw/1 Geist, system-ui, sans-serif; pointer-events: none; display: flex; align-items: center; gap: 1.4vw; flex-wrap: wrap; }
+#hn-hint .hn-status { display: flex; align-items: center; gap: .8vw; }
+#hn-hint .hn-status span:empty { display: none; }
+#hn-hint .hn-status b { width: 1.6vw; height: 1.6vw; border-radius: 50%; background: #888; display: inline-block; }
+#hn-hint .hn-status b.hn-ok { background: #4ade80; box-shadow: 0 0 1vw #4ade80; }
+#hn-hint #hn-body { display: flex; gap: 1.6vw; white-space: nowrap; }
+#hn-hint .hn-row b { font-size: 2.6vw; font-weight: 400; margin-right: .6vw; vertical-align: middle; }
+
+/* target besar & mudah dibidik (min ~96px di TV 1080 lebar = 8.9vw) hanya saat kontrol tangan aktif */
+body.hand-on .kiosk-back-button, body.hand-on .gallery-arrow, body.hand-on .share-icon-button, body.hand-on .icon-close-button,
+body.hand-on .scroll-arrow, body.hand-on .sticker-action, body.hand-on .numpad-key, body.hand-on .tool-tab { min-width: 8.9vw; min-height: 8.9vw; }
+body.hand-on .cat-chip, body.hand-on .filter-chip, body.hand-on .sticker-btn, body.hand-on .kiosk-button, body.hand-on .kiosk-text-button { min-height: 8.9vw; }
+body.hand-on .frame-dot { min-width: 3vw; min-height: 3vw; }
+
+/* pratinjau kamera sensor tangan (kanan bawah) */
+#hn-cam { position: fixed; right: 2vw; top: 1vh; z-index: 99998; width: min(22vw, 190px); border-radius: 2.2vw; overflow: hidden; background: #000;
+  border: .5vw solid rgba(255,255,255,.35); pointer-events: none; box-shadow: 0 0 2vw rgba(0,0,0,.5); transition: border-color .2s; }
+#hn-cam.hn-hit { border-color: #4ade80; }
+#hn-cam video, #hn-cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+#hn-cam { aspect-ratio: 4/3; }
+#hn-cam-tag { position: absolute; left: 0; right: 0; bottom: 0; padding: .6vw 1vw; text-align: center; font: 600 2.2vw/1.2 Geist, system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.55); }
+
+/* nomor jari di menu bernomor: tipis dan lembut */
+body.hand-on [data-hn-num] { position: relative; }
+body.hand-on [data-hn-num]::before { content: attr(data-hn-num); position: absolute; top: .5vw; right: .5vw; width: 4.4vw; height: 4.4vw; min-width: 28px; min-height: 28px; display: grid; place-items: center;
+  border: 1px solid rgba(255,255,255,.35); border-radius: 50%; font: 300 2.4vw/1 Geist, system-ui, sans-serif; color: rgba(255,255,255,.7); background: rgba(255,255,255,.06); z-index: 3; pointer-events: none; }
+
+/* kartu jumlah foto: nomor jari sebagai pil jelas di bawah kartu (tidak menimpa gambar frame) */
+body.hand-on .count-card[data-hn-num]::before { content: none; }
+body.hand-on .count-card[data-hn-num] { overflow: visible; margin-bottom: 7vw; }
+body.hand-on .count-card[data-hn-num]::after { content: "🖐 " attr(data-hn-num) " jari"; position: absolute; left: 50%; bottom: -6vw; transform: translateX(-50%); white-space: nowrap;
+  padding: .7vw 2.2vw; border-radius: 9vw; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.4); color: #fff; font: 600 2.3vw/1 Geist, system-ui, sans-serif; pointer-events: none; }
+/* nomor di pojok (menu lain): jelas terbaca */
+body.hand-on [data-hn-num]:not(.count-card)::before { color: #fff; font-weight: 600; background: rgba(8,18,36,.75); border-color: rgba(255,255,255,.6); }
+
+/* panduan gestur: kaca gelap + lencana ikon emas, terbaca di latar terang maupun gelap */
+#hn-hint { left: 14vw; top: 1.6vh; max-width: 58vw; padding: .7vw 1.8vw .7vw .8vw; border-radius: 6vw; font: 600 clamp(11px, 2.15vw, 26px)/1 Geist, system-ui, sans-serif; letter-spacing: .01em;
+  background: linear-gradient(135deg, rgba(10,22,46,.86), rgba(18,34,66,.78)); border: 1px solid rgba(242,199,124,.45); box-shadow: 0 .8vw 2.4vw rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.06);
+  backdrop-filter: blur(10px) saturate(1.2); flex-wrap: nowrap; gap: 1vw; }
+#hn-hint .hn-status { display: none; }
+#hn-hint .hn-status:has(#hn-label:not(:empty)) { display: flex; color: #ffd98a; }
+#hn-hint #hn-body { display: flex; flex-wrap: nowrap; gap: 1.2vw; align-items: center; }
+#hn-hint .hn-row { display: inline-flex; align-items: center; margin: 0; white-space: nowrap; color: #fff; }
+#hn-hint .hn-row + .hn-row::before { content: '›'; margin: 0 1vw 0 .1vw; color: rgba(242,199,124,.8); font-size: 3vw; font-weight: 400; }
+#hn-hint .hn-row b { display: inline-grid; place-items: center; width: 4.4vw; height: 4.4vw; min-width: 26px; min-height: 26px; margin-right: .9vw; border-radius: 50%; font-size: 2.6vw; font-weight: 400; line-height: 1;
+  background: radial-gradient(circle at 30% 30%, rgba(242,199,124,.4), rgba(242,199,124,.12)); border: 1px solid rgba(242,199,124,.55); }
+
+/* pratinjau kamera: bingkai bulat emas saat tangan terbaca */
+#hn-cam { top: 1.6vh; right: 2vw; width: min(22vw, 190px); border-radius: 2.6vw; border: .3vw solid rgba(255,255,255,.35); background: #050b18;
+  box-shadow: 0 .8vw 2.4vw rgba(0,0,0,.45); transition: border-color .2s, box-shadow .2s; }
+#hn-cam.hn-hit { border-color: #ffd98a; box-shadow: 0 0 0 .5vw rgba(255,217,138,.25), 0 0 3vw rgba(255,217,138,.55); }
+#hn-cam-tag { padding: .9vw 1vw; font: 600 clamp(10px, 1.9vw, 22px)/1.1 Geist, system-ui, sans-serif; background: linear-gradient(transparent, rgba(5,11,24,.9)); display: flex; align-items: center; justify-content: center; gap: .7vw; }
+#hn-cam-tag::before { content: ''; width: 1.3vw; height: 1.3vw; min-width: 7px; min-height: 7px; border-radius: 50%; background: #8a93a6; }
+#hn-cam.hn-hit #hn-cam-tag::before { background: #4ade80; box-shadow: 0 0 1vw #4ade80; }

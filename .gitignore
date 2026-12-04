@@ -1,0 +1,30 @@
+# Environment & secrets
+config/.env
+config/.env.production
+
+# Uploaded photos (keep .gitkeep)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Photo data (JSON storage)
+data/photos.json
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Claude Code local session/worktree artifacts
+.claude/
+
+# Old/backup frames (keep main frames)
+public/assets/frames/old/
+
+# Logs (Herd/nginx/runtime)
+logs/*
+public/settings_err.log
+
+# Sesi remote HP (sementara)
+data/remote/

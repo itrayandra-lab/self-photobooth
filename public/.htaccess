@@ -1,0 +1,33 @@
+RewriteEngine On
+
+# 1. The admin lives at the secret ADMIN_PATH (handled by index.php); the physical
+#    /admin/ folder answers 404 on its own (lib/auth.php gate).
+
+# 2. Serve existing files directly (prevents SPA fallback for real files)
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# 3. Serve existing directories
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# API routes
+RewriteRule ^api/upload$ api/upload.php [L,QSA]
+RewriteRule ^api/photos$ api/photos.php [L,QSA]
+RewriteRule ^api/photo$ api/photo.php [L,QSA]
+RewriteRule ^api/send-whatsapp$ api/send-whatsapp.php [L,QSA]
+RewriteRule ^api/download$ api/download.php [L,QSA]
+RewriteRule ^api/waha-health$ api/waha-health.php [L,QSA]
+RewriteRule ^api/settings$ api/settings.php [L,QSA]
+RewriteRule ^api/upload-frame$ api/upload-frame.php [L,QSA]
+RewriteRule ^api/delete-frame$ api/delete-frame.php [L,QSA]
+RewriteRule ^api/config$ api/config.php [L,QSA]
+
+# Root → index.php
+RewriteRule ^$ index.php [L]
+
+# Everything else → index.php (SPA fallback)
+RewriteCond %{REQUEST_URI} !^/assets/
+RewriteCond %{REQUEST_URI} !^/uploads/
+RewriteCond %{REQUEST_URI} !^/api/
+RewriteRule ^ index.php [L]
