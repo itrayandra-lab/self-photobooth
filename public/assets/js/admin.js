@@ -5,7 +5,7 @@
 
 class AdminDashboard {
   constructor() {
-    this.currentTab = 'photos';
+    this.currentTab = 'home';
     this.tabData = {
       photos: [],
       frames: [],
@@ -100,27 +100,6 @@ class AdminDashboard {
   }
 
 
-  // ── Galeri frame (filter + tayang) ─────────────────────
-  frameInfo(key) {
-    const P = key.split('__');
-    const nice = (t) => (t || '').split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-    if (P.length >= 3) { const size = { a4a5: 'A4/A5' }[P[3]] || '9:16'; const n = ((this.tabData.settings.frame_meta || {})[key] || {}).n; return { style: nice(P[0]), brand: nice(P[1]), event: nice(P[2]).replace(/ (2|4) Foto| Edit/g, ''), size, foto: n ? n + ' foto' : '?', label: nice(P[0]) + ' · ' + nice(P[1]) + ' · ' + nice(P[2]) + ' · ' + size + (n ? ' · ' + n + ' foto' : '') }; }
-    return { style: 'Lainnya', brand: '-', event: '-', size: '-', foto: '-', label: key };
-  }
-
-  frameFilterBar(keys) {
-    const uniq = (f) => [...new Set(keys.map((k) => this.frameInfo(k)[f]))].sort();
-    const sel = (id, f, title) => `<select id="${id}" class="text-xs px-3 py-2 rounded-xl" style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border)"><option value="">${title}</option>${uniq(f).map((v) => `<option>${this.escHtml(v)}</option>`).join('')}</select>`;
-    const btn = (id, t) => `<button id="${id}" class="text-xs font-semibold px-3 py-2 rounded-xl" style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border)">${t}</button>`;
-    return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-      <input id="fq-q" placeholder="cari frame…" class="text-xs px-3 py-2 rounded-xl" style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border);min-width:160px">
-      ${sel('fq-foto', 'foto', 'Semua jumlah foto')}${sel('fq-size', 'size', 'Semua rasio')}${sel('fq-style', 'style', 'Semua gaya')}${sel('fq-brand', 'brand', 'Semua merek')}${sel('fq-event', 'event', 'Semua acara')}
-      <label class="text-xs" style="color:var(--ap-text-secondary)"><input type="checkbox" id="fq-on"> hanya yang tayang</label>
-      ${btn('fq-all', '✔ Tayangkan yang terlihat')}${btn('fq-none', '✖ Sembunyikan yang terlihat')}
-      <label class="text-xs" style="color:var(--ap-text-secondary)">Tampil di kios per jumlah foto: <select id="fq-max" class="text-xs px-2 py-1 rounded-lg" style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border)">${[3,4,5,6,7,8,9].map((n) => `<option value="${n}" ${n === Math.min(9, Math.max(3, parseInt(this.tabData.settings.max_slides, 10) || 6)) ? 'selected' : ''}>${n}${n === 6 ? ' (disarankan)' : ''}</option>`).join('')}</select> frame</label>
-      <button id="fq-save" class="text-xs font-semibold px-4 py-2 rounded-xl text-white" style="background:var(--ap-purple)">💾 Simpan tayang (<span id="fq-n">0</span>)</button></div>`;
-  }
-
   escHtml(t) { return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
   enabledSet() {
@@ -131,40 +110,48 @@ class AdminDashboard {
     return this.fEnabled;
   }
 
-  visibleFrameKeys() {
-    const f = this.fq || {}, en = this.enabledSet(), q = (f.q || '').toLowerCase();
-    return Object.keys(this.tabData.settings.available_frames || {}).filter((k) => {
-      const i = this.frameInfo(k);
-      return (!q || (k + ' ' + i.label).toLowerCase().includes(q)) && (!f.foto || i.foto === f.foto) && (!f.size || i.size === f.size) && (!f.style || i.style === f.style) && (!f.brand || i.brand === f.brand) && (!f.event || i.event === f.event) && (!f.on || en.has(k));
-    });
+  async loadVouchers() {
+    const t = document.getElementById('pay-vouchers'); if (!t) return;
+    try { const j = await (await fetch('/api/pay.php?a=vouchers')).json(); t.value = j.text || ''; this.pvUsed = j.used || {}; } catch {}
+    this.renderVouchers(); this.loadOrders();
   }
-
-  frameGridHtml() {
-    const s = this.tabData.settings, fr = s.available_frames || {}, en = this.enabledSet(), act = s.active_frame || 'frame_2';
-    const keys = this.visibleFrameKeys();
-    const n = document.getElementById('fg-count'); if (n) n.textContent = keys.length;
-    const m = document.getElementById('fq-n'); if (m) m.textContent = en.size;
-    return keys.map((k) => {
-      const i = this.frameInfo(k), on = en.has(k), e = this.escHtml(k);
-      return `<div class="frame-card ${k === act ? 'active-frame' : ''}" style="position:relative;opacity:${on ? 1 : .5}">
-        <img src="${this.escHtml(fr[k])}" alt="${e}" loading="lazy" style="width:100%;aspect-ratio:3/4;object-fit:contain;background:#222" onerror="this.style.display='none'">
-        <div class="p-2"><p class="text-xs font-semibold" style="color:var(--ap-text-primary)">${this.escHtml(i.label)}</p>
-          <label class="text-xs" style="color:var(--ap-text-secondary)"><input type="checkbox" class="fg-on" data-frame="${e}" ${on ? 'checked' : ''}> tayang</label>
-          <div class="flex gap-2 mt-1 flex-wrap">${k === act ? '<span class="text-xs font-semibold">✓ Bawaan</span>' : `<button class="btn-set-frame text-xs font-semibold" data-frame="${e}" style="color:var(--ap-purple)">Jadikan bawaan</button><button class="btn-delete-frame text-xs font-semibold" data-frame="${e}" data-url="${this.escHtml(fr[k])}" style="color:#dc2626">Hapus</button>`}</div></div></div>`;
-    }).join('') || '<p class="text-xs" style="color:var(--ap-text-muted)">Tidak ada frame yang cocok.</p>';
+  renderVouchers() {
+    const t = document.getElementById('pay-vouchers'), box = document.getElementById('pay-vtable'); if (!box) return;
+    const rows = t.value.split(/\r?\n/).map((l) => l.split('|').map((x) => x.trim())).filter((r) => r.length >= 3 && r[0]);
+    const st = 'background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border);border-radius:8px;padding:5px 8px';
+    const inp = (k, v, w, ty = 'text') => `<input class="pv-f" data-k="${k}" type="${ty}" value="${this.escHtml(v)}" style="width:${w}px;${st}">`;
+    box.innerHTML = rows.length ? '<table style="width:100%;border-collapse:collapse"><tr style="text-align:left;color:var(--ap-text-muted)"><th>Kode</th><th>Jenis</th><th>Nilai</th><th>Kuota</th><th>Sampai</th><th>Status</th><th></th></tr>' + rows.map((r) => `<tr class="pv-row" style="border-top:1px solid var(--ap-border)"><td>${inp('c', r[0], 120)}</td><td><select class="pv-f" data-k="t" style="${st}"><option value="persen" ${r[1] === 'persen' ? 'selected' : ''}>persen %</option><option value="nominal" ${r[1] === 'nominal' ? 'selected' : ''}>nominal Rp</option></select></td><td>${inp('v', r[2], 90, 'number')}</td><td>${inp('q', r[3] || '0', 80, 'number')}</td><td>${inp('u', r[4] || '', 140, 'date')}</td><td>${this.pvStatus(r)}</td><td><button class="pv-del" style="color:#dc2626;font-weight:700">Hapus</button></td></tr>`).join('') + '</table>' : '<p style="color:var(--ap-text-muted)">Belum ada voucher. Klik “Tambah voucher”.</p>';
   }
-
-  refreshFrameGrid() { const g = document.getElementById('frame-grid'); if (g) g.innerHTML = this.frameGridHtml(); }
-
-  bindFrameGallery() {
-    document.addEventListener('input', (e) => { if (e.target.id === 'fq-q') { (this.fq = this.fq || {}).q = e.target.value; this.refreshFrameGrid(); } });
+  async saveVouchersFromTable() {
+    const lines = [...document.querySelectorAll('#pay-vtable .pv-row')].map((tr) => { const g = (k) => tr.querySelector('[data-k=' + k + ']').value.trim(); return [g('c').toUpperCase().replace(/[|\s]/g, ''), g('t'), Math.max(0, +g('v') || 0), Math.max(0, +g('q') || 0), g('u')].join('|'); }).filter((l) => l.split('|')[0]);
+    document.getElementById('pay-vouchers').value = lines.join('\n');
+    const ok = (await (await fetch('/api/pay.php?a=vouchers', { method: 'POST', body: JSON.stringify({ text: lines.join('\n') }) })).json()).ok;
+    window.showToast(ok ? 'Voucher tersimpan' : 'Voucher gagal disimpan', ok ? 'success' : 'error');
+  }
+  async loadOrders() {
+    const box = document.getElementById('pay-orders'); if (!box) return;
+    try {
+      const j = await (await fetch('/api/pay.php?a=orders')).json(), rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
+      const lab = { pending: '⏳ menunggu bayar', paid: '💰 lunas, antre cetak', printing: '🖨️ mencetak', printed: '✅ tercetak', failed: '✖ batal/kedaluwarsa' };
+      const q = +j.sum.queue || 0; box.innerHTML = (q ? `<div class="mb-2 p-2 rounded-xl" style="background:rgba(242,199,124,.14);border:1px solid rgba(242,199,124,.4)"><b>${q} pesanan sudah lunas tapi belum tercetak</b> (printer mati atau bermasalah). Dicetak otomatis begitu printer siap. <button id="po-flush" class="font-semibold px-3 py-1 rounded-xl" style="color:#0b1d3a;background:var(--ap-purple)">🖨️ Cetak semua antrean</button></div>` : '') + `<p class="mb-2">Hari ini <b>${rp(j.sum.today)}</b> · Total <b>${rp(j.sum.allt)}</b> · ${j.sum.n} pesanan lunas · ${j.sum.sheets} lembar</p>` + (j.orders.length ? '<table style="width:100%;border-collapse:collapse"><tr style="text-align:left;color:var(--ap-text-muted)"><th>Waktu</th><th>Pesanan</th><th>Lembar</th><th>Voucher</th><th>Total</th><th>Status</th><th></th></tr>' + j.orders.map((o) => `<tr style="border-top:1px solid var(--ap-border)"><td>${this.escHtml(o.created_at)}</td><td>${this.escHtml(o.order_id)}</td><td>${o.qty}</td><td>${this.escHtml(o.voucher || '-')}</td><td>${rp(o.total)}</td><td>${lab[o.status] || o.status}</td><td>${['paid', 'printed'].includes(o.status) ? `<button class="po-reprint" data-o="${this.escHtml(o.order_id)}" style="color:var(--ap-purple);font-weight:700">Cetak ulang</button>` : ''}</td></tr>`).join('') + '</table>' : '<p>Belum ada pesanan.</p>');
+    } catch { box.textContent = 'gagal memuat pesanan'; }
+  }
+  bindPay() {
+    setInterval(() => { if (document.getElementById('pay-orders') && !document.hidden) this.loadOrders(); }, 30000); // sekaligus memicu penyapu antrean
     document.addEventListener('change', (e) => {
-      const t = e.target, f = (this.fq = this.fq || {});
-      if (t.id === 'fq-foto') f.foto = t.value; else if (t.id === 'fq-size') f.size = t.value; else if (t.id === 'fq-style') f.style = t.value; else if (t.id === 'fq-brand') f.brand = t.value; else if (t.id === 'fq-event') f.event = t.value; else if (t.id === 'fq-on') f.on = t.checked;
-      else if (t.classList.contains('fg-on')) { t.checked ? this.enabledSet().add(t.dataset.frame) : this.enabledSet().delete(t.dataset.frame); const m = document.getElementById('fq-n'); if (m) m.textContent = this.enabledSet().size; return; }
-      else return;
-      this.refreshFrameGrid();
+      if (e.target.id === 'pay-on') document.getElementById('pay-save')?.click();
+      else if (e.target.classList?.contains('pv-f')) this.saveVouchersFromTable().then(() => this.renderVouchers());
     });
+    document.addEventListener('click', async (e) => {
+      const t = e.target;
+      if (t.id === 'pv-add') { const ta = document.getElementById('pay-vouchers'); ta.value = (ta.value ? ta.value + '\n' : '') + 'VOUCHER' + (document.querySelectorAll('#pay-vtable .pv-row').length + 1) + '|persen|10|0|'; await fetch('/api/pay.php?a=vouchers', { method: 'POST', body: JSON.stringify({ text: ta.value }) }); this.renderVouchers(); }
+      else if (t.classList?.contains('pv-del')) { t.closest('tr').remove(); await this.saveVouchersFromTable(); this.renderVouchers(); }
+      else if (t.id === 'po-refresh') this.loadOrders();
+      else if (t.id === 'po-flush') { t.disabled = true; t.textContent = 'Mencetak…'; const j = await (await fetch('/api/pay.php?a=flush')).json(); window.showToast(j.failed ? 'Printer masih bermasalah, ' + j.queue + ' antre' : (j.done ? j.done + ' pesanan dikirim ke printer' : 'Antrean kosong'), j.failed ? 'error' : 'success'); this.loadOrders(); }
+      else if (t.classList?.contains('po-reprint')) { t.disabled = true; const j = await (await fetch('/api/pay.php?a=reprint', { method: 'POST', body: JSON.stringify({ order: t.dataset.o }) })).json(); window.showToast(j.status === 'printed' ? 'Dikirim ke printer' : (j.error || 'Gagal: ' + j.status), j.status === 'printed' ? 'success' : 'error'); this.loadOrders(); }
+    });
+  }
+  bindFrameGallery() {
     document.addEventListener('click', async (e) => {
       const id = e.target.id;
       if (id === 'pr-load') {
@@ -173,10 +160,13 @@ class AdminDashboard {
         window.showToast('Kertas yang dikenali printer: ' + ((j.printers.find((p) => p.name === sel.value) || j.printers[0] || { papers: [] }).papers.slice(0, 8).join(', ')), 'success');
       } else if (id === 'pr-save') {
         const g = (i) => document.getElementById(i);
-        await this.saveSettings({ ...this.tabData.settings, auto_print: g('pr-auto').checked, printer: g('pr-printer').value, paper: g('pr-paper').value.trim(), copies: Math.max(1, +g('pr-copies').value || 1), print_layout: g('pr-layout').value });
-      } else if (id === 'hc-save') {
-        await this.saveSettings({ ...this.tabData.settings, hand_control: document.getElementById('hc-on').checked });
-      } else if (id === 'fq-all' || id === 'fq-none') { this.visibleFrameKeys().forEach((k) => id === 'fq-all' ? this.enabledSet().add(k) : this.enabledSet().delete(k)); this.refreshFrameGrid(); }
+        await this.saveSettings({ ...this.tabData.settings, auto_print: g('pr-auto').checked, print_button: g('pr-btn').checked, printer: g('pr-printer').value, paper: g('pr-paper').value.trim(), copies: Math.max(1, +g('pr-copies').value || 1), print_layout: g('pr-layout').value, print_mode: g('pr-mode').value });
+      } else if (id === 'pay-save') {
+        const g = (i) => document.getElementById(i);
+        const ok = true;
+        await this.saveSettings({ ...this.tabData.settings, pay_enabled: g('pay-on').checked, price_per_sheet: Math.max(0, +g('pay-price').value || 0), price_strike: Math.max(0, +g('pay-strike').value || 0), pay_max_qty: Math.min(10, Math.max(1, +g('pay-max').value || 10)), ...this.payExtra() });
+        if (!ok) window.showToast('Voucher gagal disimpan', 'error');
+      }
       else if (id === 'fq-save') {
         const en = this.enabledSet(), all = Object.keys(this.tabData.settings.available_frames || {});
         await this.saveSettings({ ...this.tabData.settings, max_slides: parseInt(document.getElementById('fq-max').value, 10) || 6, enabled_frames: en.size === all.length ? [] : [...en] });
@@ -188,6 +178,10 @@ class AdminDashboard {
 
   bindEvents() {
     this.bindFrameGallery();
+    this.bindPages();
+    document.addEventListener('filesdropped', (e) => this.uploadFrames(e.detail), true);
+    this.bindPay();
+    this.bindWelcomeKiosks();
     document.addEventListener('click', async (e) => {
       const id = e.target.id || (e.target.closest('[data-id]') ? e.target.closest('[data-id]').dataset.id : null);
       const target = e.target;
@@ -293,6 +287,7 @@ class AdminDashboard {
 
   async handleFileUpload(input) {
     const type = input.dataset.type; // 'frame' | 'welcome-video' | 'welcome-frame' | 'welcome-button'
+    if (type === 'frame') { await this.uploadFrames(input.files); return; }
     const file = input.files[0];
     if (!file) return;
 
@@ -423,6 +418,22 @@ class AdminDashboard {
           </p>
         </div>
 
+        <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
+          <h3 class="font-bold mb-1" style="color:var(--ap-purple)">🖥️ Tema Welcome Landscape</h3>
+          <p class="text-xs mb-4" style="color:var(--ap-text-muted)">Dipakai di layar lebar/tablet landscape (desain HTML, bukan gambar 9:16). Layar potret tetap memakai video/gambar di bawah.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            ${this.welcomeThemes().map(([k, n]) => `<label style="display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--ap-border);border-radius:12px;cursor:pointer;font-size:13px;font-weight:600">
+              <input type="radio" name="wt-theme" value="${k}" ${(s.welcome_theme || 'aurora') === k ? 'checked' : ''} /> ${n}</label>`).join('')}
+          </div>
+          <button id="wt-save" class="text-xs font-semibold px-4 py-2 rounded-xl text-white" style="background:var(--ap-purple)">Simpan tema acara</button>
+        </div>
+
+        <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
+          <h3 class="font-bold mb-1" style="color:var(--ap-purple)">📟 Perangkat Kios</h3>
+          <p class="text-xs mb-4" style="color:var(--ap-text-muted)">Setiap browser/perangkat punya kode kios sendiri (dari sidik jari browser). Pilih tema khusus per perangkat, atau biarkan "Ikuti acara".</p>
+          <div id="wt-kiosks" class="text-xs" style="color:var(--ap-text-muted)">Memuat…</div>
+        </div>
+
         ${assets.map(a => {
           const url = s[a.key] || a.default;
           const isUploading = this.uploading === 'welcome-' + a.slot;
@@ -454,6 +465,40 @@ class AdminDashboard {
         }).join('')}
       </div>
     `;
+  }
+
+  welcomeThemes() { return [['aurora', 'Aurora (bawaan)'], ['sunset', 'Sunset'], ['mono', 'Mono terang'], ['neon', 'Neon']]; }
+
+  async loadKiosks() {
+    const box = document.getElementById('wt-kiosks'); if (!box) return;
+    try {
+      const j = await (await fetch('/api/remote.php?a=kiosks')).json();
+      if (!j.ok) throw new Error(j.error || 'gagal');
+      const th = this.welcomeThemes();
+      box.innerHTML = j.kiosks.length ? j.kiosks.map((k) => `<div data-wk="${k.code}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--ap-border)">
+        <code style="font-weight:700;color:var(--ap-purple)">${k.code}</code>
+        <input class="wk-label" maxlength="80" placeholder="Nama perangkat" value="${this.escapeHtml(k.label || '')}" style="padding:6px 10px;border:1px solid var(--ap-border);border-radius:8px;width:170px" />
+        <select class="wk-theme" style="padding:6px 10px;border:1px solid var(--ap-border);border-radius:8px"><option value="">Ikuti acara</option>${th.map(([v, n]) => `<option value="${v}" ${k.theme === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <button data-wk-save="${k.code}" class="font-semibold px-3 py-1 rounded-lg text-white" style="background:var(--ap-purple)">Simpan</button>
+        <span style="color:var(--ap-text-muted)">terakhir ${this.escapeHtml(k.last_seen || '')} · ${this.escapeHtml((k.user_agent || '').slice(0, 40))}</span></div>`).join('') : 'Belum ada perangkat terdaftar (muncul setelah layar kios dibuka).';
+    } catch (err) { box.textContent = 'Daftar kios tidak bisa dimuat: ' + err.message; }
+  }
+
+  bindWelcomeKiosks() {
+    document.addEventListener('click', async (e) => {
+      if (e.target.id === 'wt-save') {
+        const v = document.querySelector('input[name="wt-theme"]:checked')?.value || 'aurora';
+        await this.saveSettings({ ...this.tabData.settings, welcome_theme: v });
+        return;
+      }
+      const b = e.target.closest('[data-wk-save]'); if (!b) return;
+      const row = b.closest('[data-wk]');
+      try {
+        const r = await fetch('/api/remote.php?a=kiosks', { method: 'POST', body: JSON.stringify({ code: b.dataset.wkSave, theme: row.querySelector('.wk-theme').value, label: row.querySelector('.wk-label').value }) });
+        const j = await r.json(); if (!j.ok) throw new Error(j.error || 'gagal');
+        window.showToast('Kios ' + b.dataset.wkSave + ' disimpan', 'success');
+      } catch (err) { window.showToast('Gagal: ' + err.message, 'error'); }
+    });
   }
 
   async handleSetFrame(frameKey) {
@@ -495,12 +540,13 @@ class AdminDashboard {
   }
 
   async handleSaveSettings() {
-    const activeFrame = document.getElementById('active-frame-input')?.value;
-    const siteName = document.getElementById('site-name-input')?.value?.trim();
-    const handleIg = document.getElementById('handle-instagram')?.value?.replace('@', '').trim() || '';
-    const handleTt = document.getElementById('handle-tiktok')?.value?.replace('@', '').trim() || '';
-    const primaryColor = document.getElementById('primary-color-input')?.value || '#1e3a5f';
-    const accentColor = document.getElementById('accent-color-input')?.value || '#2563eb';
+    const $ = (i) => document.getElementById(i), s0 = this.tabData.settings, h0 = s0.site_handles || {}; // halaman Pengaturan menampilkan satu bagian sekali: yang tidak tampil memakai nilai tersimpan
+    const activeFrame = '';
+    const siteName = $('site-name-input') ? $('site-name-input').value.trim() : '';
+    const handleIg = $('handle-instagram') ? $('handle-instagram').value.replace('@', '').trim() : (h0.instagram || '');
+    const handleTt = $('handle-tiktok') ? $('handle-tiktok').value.replace('@', '').trim() : (h0.tiktok || '');
+    const primaryColor = $('primary-color-input')?.value || s0.primary_color || '#1e3a5f';
+    const accentColor = $('accent-color-input')?.value || s0.accent_color || '#2563eb';
 
     // Auto-generate palette from primary + accent
     const s = this.tabData.settings;
@@ -563,15 +609,18 @@ class AdminDashboard {
       case 'frames':
         main.innerHTML = this.renderFramesTab();
         break;
-      case 'appearance':
-        main.innerHTML = this.renderAppearanceTab();
-        break;
-      case 'welcome':
-        main.innerHTML = this.renderWelcomeTab();
-        break;
       default:
         main.innerHTML = this.renderPhotosTab();
     }
+    this.renderKpi();
+  }
+
+  renderKpi() {
+    const k = document.getElementById('admin-kpi'); if (!k || this.loading) return;
+    const s = this.tabData.settings, ph = this.tabData.photos || [], all = Object.keys(s.available_frames || {}), en = this.enabledSet();
+    const c = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
+    k.innerHTML = '<div class="kpi">' + c(ph.length, 'Foto') + c(ph.filter((p) => p.whatsappNumber).length, 'Nomor WhatsApp') + c(en.size + '/' + all.length, 'Frame tayang') +
+      c(s.auto_print ? 'Aktif' : 'Mati', 'Cetak otomatis') + c(s.print_button !== false ? 'Ada' : 'Tidak', 'Tombol cetak') + c(s.hand_control ? 'Aktif' : 'Mati', 'Sensor tangan') + '</div>';
   }
 
   renderPhotosTab() {
@@ -643,88 +692,6 @@ class AdminDashboard {
     return content;
   }
 
-  renderFramesTab() {
-    const s = this.tabData.settings;
-    const activeFrame = s.active_frame || 'frame_2';
-    const availableFrames = s.available_frames || { 'frame_2': '/assets/frames/frame_2.png' };
-    const frameKeys = Object.keys(availableFrames);
-
-    return `
-      <div class="space-y-6">
-        <a href="/studio/studio.html" target="_blank" style="display:block;background:linear-gradient(135deg,var(--ap-purple),#7c3aed);color:#fff;border-radius:16px;padding:18px 20px;text-decoration:none;font-weight:700">🎨 Studio Desain: buat frame sendiri (ubah teks, pilih gaya &amp; ukuran A4/A5/strip, atur posisi jendela foto bebas) lalu langsung tayang di kios →</a>
-        <!-- Upload zone -->
-        <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
-          <h3 class="font-bold mb-1" style="color:var(--ap-purple)">📤 Upload Frame Baru</h3>
-          <p class="text-xs mb-4" style="color:var(--ap-text-muted)">Upload frame transparan (PNG/WEBP) dengan 2 lubang foto. Frame baru otomatis jadi frame aktif dan masuk pilihan layar kiosk.</p>
-          <div class="upload-zone" id="frame-upload-zone"
-            onclick="document.getElementById('frame-file-input').click()">
-            <input type="file" id="frame-file-input" class="file-input hidden" data-type="frame"
-              accept="image/png,image/webp" />
-            <p class="text-3xl mb-2">🖼️</p>
-            <p class="font-semibold text-sm" style="color:var(--ap-purple)">Klik atau drag & drop file frame</p>
-            <p class="text-xs mt-1" style="color:var(--ap-text-muted)">Format: PNG atau WEBP transparan • Wajib 2 lubang foto • Maks: 10MB</p>
-            ${this.uploading === 'frame' ? '<p class="text-xs mt-2 animate-pulse" style="color:var(--ap-purple)">Mengupload…</p>' : ''}
-          </div>
-        </div>
-
-        <!-- Cetak otomatis -->
-        <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
-          <h3 class="font-bold mb-1" style="color:var(--ap-purple)">🖨️ Cetak Otomatis</h3>
-          <p class="text-xs mb-3" style="color:var(--ap-text-muted)">Setiap foto yang disimpan tamu langsung dikirim ke printer. Ukuran kertas harus sama dengan di pengaturan printer Windows. Mode Cetak (A4/A5) pas satu halaman. Foto Sosmed 9:16 otomatis diulang supaya kertas penuh (A5 = 3 salinan kiri-tengah-kanan untuk dipotong); pilih "1 salinan" atau "2 salinan" bila mau lain.</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-            <label class="text-xs" style="color:var(--ap-text-secondary)"><input type="checkbox" id="pr-auto" ${s.auto_print ? 'checked' : ''}> cetak otomatis</label>
-            <div><label class="block text-xs">Printer</label><select id="pr-printer" class="text-xs px-3 py-2 rounded-xl" style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border);min-width:200px"><option value="${this.escHtml(s.printer || '')}">${this.escHtml(s.printer || '(bawaan Windows)')}</option></select></div>
-            <button id="pr-load" class="text-xs font-semibold px-3 py-2 rounded-xl" style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border)">Muat daftar printer</button>
-            <div><label class="block text-xs">Kertas</label><input id="pr-paper" value="${this.escHtml(s.paper || 'A5')}" class="text-xs px-3 py-2 rounded-xl" style="width:90px;background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border)"></div>
-            <div><label class="block text-xs">Salinan</label><input id="pr-copies" type="number" min="1" value="${s.copies || 1}" class="text-xs px-3 py-2 rounded-xl" style="width:70px;background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border)"></div>
-            <div><label class="block text-xs">Tata letak kertas</label><select id="pr-layout" class="text-xs px-3 py-2 rounded-xl" style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border)">
-              ${[['auto', 'Otomatis (ikut rasio frame, paling penuh)'], ['single', '1 salinan per kertas'], ['tile2', '2 salinan kiri-kanan'], ['tile3', '3 salinan (strip A5)'], ['tile4', '4 salinan (2x2)'], ['tile6', '6 salinan (3x2)']].map(([v, t]) => `<option value="${v}" ${(s.print_layout || 'auto') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-            <button id="pr-save" class="text-xs font-semibold px-4 py-2 rounded-xl text-white" style="background:var(--ap-purple)">💾 Simpan cetak</button>
-          </div>
-        </div>
-
-        <!-- Kontrol sensor tangan -->
-        <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
-          <h3 class="font-bold mb-1" style="color:var(--ap-purple)">🖐️ Kontrol Sensor Tangan (TV tanpa layar sentuh)</h3>
-          <p class="text-xs mb-3" style="color:var(--ap-text-muted)">Tamu menggerakkan kursor dengan ujung telunjuk (tahan 1 detik = klik, atau cubit jempol+telunjuk), sapu telapak untuk geser frame, kepalan 1 detik = kembali. Memakai kamera kios yang sama (tanpa kamera kedua) dan pustaka lokal, jalan offline. Bila mati, kios persis seperti biasa. Muat ulang halaman kios setelah mengubah.</p>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-            <label class="text-xs" style="color:var(--ap-text-secondary)"><input type="checkbox" id="hc-on" ${s.hand_control ? 'checked' : ''}> aktifkan kontrol tangan</label>
-            <button id="hc-save" class="text-xs font-semibold px-4 py-2 rounded-xl text-white" style="background:var(--ap-purple)">💾 Simpan kontrol tangan</button>
-          </div>
-        </div>
-
-        <!-- Active frame selector -->
-        <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
-          <h3 class="font-bold mb-1" style="color:var(--ap-purple)">✅ Frame Aktif</h3>
-          <p class="text-xs mb-4" style="color:var(--ap-text-muted)">Pilih frame yang akan dipakai saat pengguna foto</p>
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-            <select id="active-frame-input"
-              class="text-sm px-4 py-2.5 rounded-xl outline-none"
-              style="background:var(--ap-bg-muted);color:var(--ap-text-primary);border:1px solid var(--ap-border);min-width:200px">
-              ${frameKeys.map(key => `
-                <option value="${key}" ${key === activeFrame ? 'selected' : ''}>${key}</option>
-              `).join('')}
-            </select>
-            <button id="btn-save-settings"
-              class="text-xs font-semibold px-4 py-2 rounded-xl text-white transition"
-              style="background:var(--ap-purple)">
-              💾 Jadikan Aktif
-            </button>
-            <span class="text-xs" style="color:var(--ap-text-muted)">Frame aktif ditampilkan ke pengguna saat foto</span>
-          </div>
-        </div>
-
-        <!-- Galeri frame: filter + pilih yang tayang di kios -->
-        <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
-          <h3 class="font-bold mb-1" style="color:var(--ap-purple)">🗂️ Galeri Frame (<span id="fg-count">${frameKeys.length}</span>)</h3>
-          <p class="text-xs mb-3" style="color:var(--ap-text-muted)">Centang frame yang boleh dipilih tamu di layar kios, lalu klik Simpan. Kios hanya menampilkan sebanyak angka di bawah (maks 9) per jumlah foto, diambil dari yang dicentang. Tema acara dipilih di sini, bukan oleh tamu.</p>
-          ${this.frameFilterBar(frameKeys)}
-          <div id="frame-grid" class="grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${this.frameGridHtml()}</div>
-        </div>
-      </div>
-    `;
-  }
-
   renderAppearanceTab() {
     const s = this.tabData.settings;
     const siteName = s.site_name || 'Photo Booth';
@@ -750,9 +717,7 @@ class AdminDashboard {
       { name: 'Hitam', primary: '#111827', accent: '#6b7280' },
     ];
 
-    return `
-      <div class="space-y-6">
-        <!-- Site Name + Handle -->
+    const P = {}; P.brand = `
         <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
           <h3 class="font-bold mb-1" style="color:var(--ap-purple)">🏷️ Nama Brand / Event</h3>
           <p class="text-xs mb-4" style="color:var(--ap-text-muted)">Nama &amp; handle ini dipakai di pesan WhatsApp dan layar welcome</p>
@@ -817,8 +782,7 @@ class AdminDashboard {
             </div>
           </div>
         </div>
-
-        <!-- Color Presets -->
+`; P.colors = `
         <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
           <h3 class="font-bold mb-1" style="color:var(--ap-purple)">🎨Preset Warna</h3>
           <p class="text-xs mb-4" style="color:var(--ap-text-muted)">Klik untuk langsung apply warna jadi</p>
@@ -882,8 +846,7 @@ class AdminDashboard {
             <span class="text-xs" style="color:var(--ap-text-muted)">Pengaturan langsung berlaku di kiosk</span>
           </div>
         </div>
-
-        <!-- Favicon -->
+`; P.favicon = `
         <div style="background:var(--ap-bg-card);border:1px solid var(--ap-border);border-radius:16px;padding:20px;box-shadow:var(--ap-shadow-sm)">
           <h3 class="font-bold mb-1" style="color:var(--ap-purple)">⭐ Favicon (Ikon Tab Browser)</h3>
           <p class="text-xs mb-4" style="color:var(--ap-text-muted)">Ikon kecil di tab browser untuk kiosk, admin, dan halaman download. Disarankan gambar persegi (mis. 256×256), PNG/WEBP/ICO, maks 2MB.</p>
@@ -900,8 +863,7 @@ class AdminDashboard {
               accept="image/png,image/webp,image/jpeg,image/x-icon,.ico" />
           </div>
         </div>
-      </div>
-    `;
+    `; return P;
   }
 
   updateColorPreview() {

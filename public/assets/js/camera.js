@@ -3,7 +3,7 @@
  * Uses native getUserMedia API (replaces react-webcam)
  */
 
-const COUNTDOWN_SEC = 3;
+const cfgSec = (k, d) => Math.min(10, Math.max(1, +((window.pbCfg || {})[k]) || d)); // diatur admin (Pengaturan > Kamera)
 const TOTAL_PHOTOS = 2;
 const INTERMISSION_SEC = 3;
 // The live composite canvas is half-resolution (the frame art is a separate
@@ -481,7 +481,7 @@ class PhotoCamera {
 
     this.renderProgressDots();
 
-    this.startCountdown(COUNTDOWN_SEC);
+    this.startCountdown(cfgSec('countdown_sec', 3));
   }
 
   startCountdown(seconds) {
@@ -610,8 +610,8 @@ class PhotoCamera {
 
     // Setelah 3 detik, mulai countdown foto 2
     this.countdownInterval = setTimeout(() => {
-      this.startCountdown(COUNTDOWN_SEC);
-    }, 3000);
+      this.startCountdown(cfgSec('countdown_sec', 3));
+    }, cfgSec('pose_gap_sec', 3) * 1000);
   }
 
   /**

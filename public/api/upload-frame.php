@@ -119,6 +119,8 @@ try {
     require_once __DIR__ . '/../../lib/framemeta.php';
     $nPost = (int) ($_POST['n'] ?? 0); // Studio mengirim jumlah jendela asli (detektor hanya melaporkan 2)
     frame_meta_set($frameKey, ($nPost >= 2 && $nPost <= 6) ? $nPost : count($slots), $fw, $fh);
+    if (!empty($_POST['design'])) frame_design_set($frameKey, (string)$_POST['design']); // dari Studio: bisa dibuka lagi untuk edit penuh
+    if (isset($_POST['ms'])) frame_meta_edit($frameKey, ['s' => $_POST['ms'], 'b' => $_POST['mb'] ?? '', 'e' => $_POST['me'] ?? '']); // gaya/merek/acara terkini saat frame diedit
 
     // Insert or update into frames DB table
     try {

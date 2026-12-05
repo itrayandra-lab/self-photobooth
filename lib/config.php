@@ -80,6 +80,11 @@ define('WAHA_API_KEY', env('WAHA_API_KEY', ''));
 define('WAHA_SESSION', env('WAHA_SESSION', 'default'));
 define('SENDER_NUMBER', env('SENDER_NUMBER', ''));
 
+// Midtrans (Snap). Sandbox bila MIDTRANS_IS_PRODUCTION bukan 'true'. Kunci hanya dari config/.env.
+define('MIDTRANS_SERVER_KEY', env('MIDTRANS_SERVER_KEY', ''));
+define('MIDTRANS_CLIENT_KEY', env('MIDTRANS_CLIENT_KEY', ''));
+define('MIDTRANS_IS_PRODUCTION', strtolower(env('MIDTRANS_IS_PRODUCTION', 'false')) === 'true');
+
 // Paths (public/ is web root, others are outside for security)
 define('ROOT_DIR', dirname(__DIR__));
 define('PUBLIC_DIR', ROOT_DIR . '/public');

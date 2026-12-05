@@ -215,6 +215,146 @@ function artdeco(c, w, h, D, P, K) { // art deco: biru malam, emas, kipas sinar,
   holes(c, W); return W;
 }
 
+
+// ---------- MAJALAH FASHION (cover, beauty, fashion grid) ----------
+// Jendela tetap 16:9; susunannya beda tiap gaya. TILES[kunci](N, Uw, gp) -> sel [x,y,w,h] dalam zona foto Uw lebar. window.ZONE = zona foto (pecahan sel) dipakai presetFor.
+const R169 = 16 / 9;
+const TILES = {
+  cover(N, Uw, gp) { const c = [[0, 0, Uw, Uw / R169]], sm = Uw * .3; for (let i = 0; i < N - 1; i++) c.push([Uw - (N - 1 - i) * sm - (N - 2 - i) * gp, Uw / R169 + gp, sm, sm / R169]); return c; },
+  stag(N, Uw, gp) { if (N === 4) { const w = (Uw - gp) / 2, h = w / R169; return [[0, 0, w, h], [w + gp, h * .5, w, h], [0, h + gp, w, h], [w + gp, h * 1.5 + gp, w, h]]; }
+    const w = Uw * (N === 2 ? .68 : .62), h = w / R169; return Array.from({ length: N }, (_, i) => [i % 2 ? Uw - w : 0, i * (h + gp), w, h]); },
+  collage(N, Uw, gp) { const hf = Uw / R169, hh = (Uw - gp) / 2 / R169;
+    if (N === 2) { const w = Uw * .8, h = w / R169; return [[0, 0, w, h], [Uw - w, h + gp, w, h]]; }
+    if (N === 3) return [[0, 0, Uw, hf], [0, hf + gp, (Uw - gp) / 2, hh], [(Uw + gp) / 2, hf + gp, (Uw - gp) / 2, hh]];
+    const a = Uw * .6, c = Uw - a - gp, ha = a / R169, hc = c / R169; return [[0, 0, a, ha], [a + gp, 0, c, hc], [0, ha + gp, c, hc], [c + gp, ha + gp, a, ha]]; },
+};
+const tileFit = (key, N, zx, zy, zw, zh, gp) => { const cs = TILES[key](N, zw, gp), W = Math.max(...cs.map(q => q[0] + q[2])), H = Math.max(...cs.map(q => q[1] + q[3])), k = Math.min(1, zw / W, zh / H), ox = (zw - W * k) / 2, oy = ['cover', 'stairs', 'side', 'twin'].includes(key) ? 0 : (zh - H * k) / 2;
+  return cs.map(q => ({ x: zx + ox + q[0] * k, y: zy + oy + q[1] * k, w: q[2] * k, h: q[3] * k })); };
+function zoneBoxes(c, W, key, zx, zy, zw, zh, gp, bw, col) { // jendela bawaan (3 foto) atau susunan WIN_OVR dari editor/jumlah foto
+  window.ZONE = { x: zx / CELL.w, y: zy / CELL.h, w: zw / CELL.w, h: zh / CELL.h };
+  tileFit(key, window.WIN_COUNT || 3, zx, zy, zw, zh, gp).forEach((q, i) => box(c, q.x, q.y, q.w, q.h, bw, col, W, i + 1)); }
+const barcode = (c, x, y, w, h, s, seed) => { c.fillStyle = '#fff'; c.fillRect(x, y, w, h); const r = rnd(seed); c.fillStyle = '#000'; for (let bx = x + 6 * s; bx < x + w - 8 * s; bx += (1 + r() * 3) * s) c.fillRect(bx, y + 6 * s, (1 + r() * 1.6) * s, h - 12 * s); };
+const brandWord = D => D.mast.replace(/^THE /, '').replace(/['’]S\b/, '').split(' ')[0].toUpperCase();
+
+function vogue(c, w, h, D, P, K) { // sampul fashion: masthead serif raksasa, hero 16:9 selebar halaman, baris foto kecil, judul besar
+  const s = w / 1000, nar = K.narrow, m = (nar ? 40 : 52) * s, iw = w - 2 * m, W = [], ink = '#0e0e0e', ac = P.accent && P.accent !== '#000000' ? P.accent : '#b3202a';
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#f3eee6'); g.addColorStop(1, '#e6dfd3'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  let y = m * .7; const mp = (nar ? 10.5 : 13) * s; T(c, D.edition.toUpperCase(), m, y + mp, { face: FF.src, px: mp, color: ink, ls: mp * .25, max: iw * .3 }); T(c, D.dateShort.toUpperCase(), w / 2, y + mp, { face: FF.src, px: mp, color: ink, align: 'center', ls: mp * .25, max: iw * .3 }); T(c, D.price.toUpperCase(), w - m, y + mp, { face: FF.src, px: mp, color: ink, align: 'right', ls: mp * .25, max: iw * .3 });
+  y += mp * 1.9; const nm = brandWord(D); let px = (nar ? 210 : 300) * s; c.letterSpacing = -px * .03 + 'px'; setF(c, FF.tnr, px, 'bold'); while (c.measureText(nm).width > iw && px > 20) { px -= 2; c.letterSpacing = -px * .03 + 'px'; setF(c, FF.tnr, px, 'bold'); } c.letterSpacing = '0px';
+  T(c, nm, w / 2, y + px * .78, { face: FF.tnr, px, color: ink, align: 'center', st: 'bold', ls: -px * .03 }); y += px * .78 + 18 * s;
+  const zw = w, hh = zw / R169, gp = 10 * s, sm = zw * .3, zh = hh + gp + sm / R169; zoneBoxes(c, W, 'cover', 0, y, zw, zh, gp, 0, ink);
+  const ty = y + zh + 26 * s; T(c, 'ESPECIAL', m, ty + 14 * s, { face: FF.src, px: 13 * s, color: ac, ls: 5 * s, st: 'bold' });
+  const hf = fitLines(c, D.head, FF.tnr, 'bold', iw * (nar ? .6 : .56), (nar ? 74 : 104) * s, 30 * s, 4); let ly = ty + 22 * s; setF(c, FF.tnr, hf.px, 'bold');
+  hf.lines.forEach(l => { T(c, l, m, ly + hf.px * .85, { face: FF.tnr, px: hf.px, color: ink, st: 'bold', ls: -hf.px * .01 }); ly += hf.px * .92; });
+  const sp = (nar ? 14 : 19) * s, sl = fitLines(c, D.sub, FF.gar, 'italic', iw * .52, sp, sp * .6, 3); ly += 8 * s; sl.lines.forEach(l => { T(c, l, m, ly + sl.px, { face: FF.gar, px: sl.px, color: '#333', st: 'italic' }); ly += sl.px * 1.2; });
+  const cx = w - m - iw * .36, cp = (nar ? 11 : 14) * s; c.fillStyle = ac; c.fillRect(cx, ty + 10 * s, 3 * s, h - m - ty - 40 * s);
+  D.caps.slice(0, 3).forEach((cl, i) => { T(c, cl, cx + 16 * s, ty + 28 * s + i * cp * 2.6, { face: FF.src, px: cp, color: ink, st: i ? '' : 'bold', max: iw * .34, ls: cp * .04 }); });
+  barcode(c, w - m - (nar ? 120 : 176) * s, h - m - (nar ? 56 : 84) * s, (nar ? 120 : 176) * s, (nar ? 56 : 84) * s, s, 21); T(c, D.footer, m, h - m, { face: FF.src, px: 10 * s, color: '#555', max: iw * .5, ls: s });
+  holes(c, W); return W;
+}
+
+function beauty(c, w, h, D, P, K) { // beauty editorial: blush & krim, judul serif italic raksasa, foto selang-seling kiri-kanan di atas blok warna
+  const s = w / 1000, nar = K.narrow, m = (nar ? 44 : 60) * s, iw = w - 2 * m, W = [], ink = '#2a1c1f', ac = P.accent && P.accent !== '#000000' ? P.accent : '#b76e79';
+  c.fillStyle = '#f7ece8'; c.fillRect(0, 0, w, h); c.fillStyle = ac + '33'; c.fillRect(0, h * .2, w * .46, h * .56); c.fillStyle = '#e9d3cb'; c.fillRect(w * .62, h * .3, w * .38, h * .5);
+  let y = m * .8; T(c, brandWord(D) + '  ·  BEAUTY ISSUE', m, y + 14 * s, { face: FF.src, px: (nar ? 11 : 14) * s, color: ink, ls: 5 * s, max: iw * .7 }); T(c, D.dateShort.toUpperCase(), w - m, y + 14 * s, { face: FF.src, px: (nar ? 11 : 14) * s, color: ink, align: 'right', ls: 3 * s, max: iw * .3 });
+  y += 30 * s; const hf = fitLines(c, D.head, FF.cas, 'italic bold', iw, (nar ? 120 : 170) * s, 44 * s, 2); setF(c, FF.cas, hf.px, 'italic bold');
+  hf.lines.forEach(l => { T(c, l, m, y + hf.px * .85, { face: FF.cas, px: hf.px, color: ink, st: 'italic bold', ls: -hf.px * .015 }); y += hf.px * .9; }); y += 10 * s;
+  const sp = (nar ? 15 : 21) * s; T(c, D.sub, m, y + sp, { face: FF.gar, px: sp, color: '#5a4247', st: 'italic', max: iw * .8 }); y += sp * 2.2;
+  const F2 = (nar ? 74 : 100) * s, zh = h - m - F2 - y, bw = 7 * s; zoneBoxes(c, W, 'stag', m, y, iw, zh, 14 * s, bw, '#fff');
+  const by = h - m - F2 * .55; c.fillStyle = ac; c.fillRect(m, by - 14 * s, 60 * s, 3 * s); T(c, D.motto, m, by + 12 * s, { face: FF.gar, px: (nar ? 14 : 19) * s, color: ink, st: 'italic', max: iw * .6 });
+  barcode(c, w - m - (nar ? 92 : 130) * s, by - 20 * s, (nar ? 92 : 130) * s, (nar ? 44 : 62) * s, s, 9); T(c, D.footer, m, h - m * .5, { face: FF.src, px: 9.5 * s, color: '#7a6469', ls: s, max: iw * .7 });
+  holes(c, W); return W;
+}
+
+function fashion(c, w, h, D, P, K) { // fashion grid: warna pekat, tipografi sans besar, kolase jendela asimetris, teks vertikal
+  const s = w / 1000, nar = K.narrow, m = (nar ? 40 : 54) * s, iw = w - 2 * m, W = [], ac = P.accent && P.accent !== '#000000' ? P.accent : '#b3121f', ink = '#fff';
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, ac); g.addColorStop(1, '#5c0b12'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  let y = m * .8; T(c, brandWord(D) + ' MAGAZINE', m, y + 14 * s, { face: FF.beb, px: (nar ? 22 : 30) * s, color: ink, ls: 6 * s, max: iw * .6 }); T(c, D.edition.toUpperCase() + '  ·  ' + D.dateShort.toUpperCase(), w - m, y + 14 * s, { face: FF.src, px: (nar ? 10 : 13) * s, color: ink, align: 'right', ls: 3 * s, max: iw * .4 });
+  y += 36 * s; const hf = fitLines(c, D.head.toUpperCase(), FF.beb, '', iw, (nar ? 150 : 210) * s, 60 * s, 3); setF(c, FF.beb, hf.px);
+  hf.lines.forEach(l => { T(c, l, m, y + hf.px * .86, { face: FF.beb, px: hf.px, color: ink, ls: hf.px * .005 }); y += hf.px * .88; }); y += 14 * s;
+  const F2 = (nar ? 70 : 96) * s, zh = h - m - F2 - y; c.fillStyle = '#fff'; const bw = 5 * s; zoneBoxes(c, W, 'collage', m, y, iw, zh, 12 * s, bw, '#fff');
+  const sp = (nar ? 14 : 20) * s; T(c, D.sub, m, h - m - F2 + sp, { face: FF.src, px: sp, color: ink, max: iw * .62, st: '' }); T(c, D.caps[0] || '', m, h - m - F2 + sp * 2.4, { face: FF.src, px: sp * .75, color: '#ffd9dc', max: iw * .62, ls: s });
+  c.save(); c.translate(w - m * .45, h - m); c.rotate(-Math.PI / 2); T(c, D.footer.toUpperCase(), 0, 0, { face: FF.src, px: 10 * s, color: '#ffd9dc', ls: 3 * s, max: h * .5 }); c.restore();
+  barcode(c, w - m - (nar ? 92 : 130) * s, h - m - (nar ? 52 : 74) * s, (nar ? 92 : 130) * s, (nar ? 52 : 74) * s, s, 5);
+  holes(c, W); return W;
+}
+
+// ---------- GAYA KORAN/TABLOID/POP/GRID (tata letak jendela 16:9 yang berbeda-beda) ----------
+Object.assign(TILES, {
+  stairs(N, Uw, gp) { const w = Uw * (N === 2 ? .72 : N === 3 ? .66 : .6), h = w / R169; return Array.from({ length: N }, (_, i) => [i * (Uw - w) / Math.max(1, N - 1), i * (h + gp), w, h]); },
+  side(N, Uw, gp) { const a = Uw * .64, b = Uw - a - gp, hb = b / R169, c = [[0, 0, a, a / R169]]; for (let i = 0; i < N - 1; i++) c.push([a + gp, i * (hb + gp), b, hb]); return c; },
+  funnel(N, Uw, gp) { let y = 0; return Array.from({ length: N }, (_, i) => { const w = Uw * (1 - .14 * i), h = w / R169, r = [(Uw - w) / 2, y, w, h]; y += h + gp; return r; }); },
+  twin(N, Uw, gp) { const hw = (Uw - gp) / 2, hh = hw / R169, fh = Uw / R169; let y = 0; const out = [], half = () => { out.push([0, y, hw, hh], [hw + gp, y, hw, hh]); y += hh + gp; };
+    if (N === 2) { const w = Uw * .55; out.push([0, 0, Uw, fh], [Uw - w, fh + gp, w, w / R169]); } else if (N === 3) { half(); out.push([0, y, Uw, fh]); } else { out.push([0, 0, Uw, fh]); y = fh + gp; half(); out.push([0, y, Uw, fh]); } return out; },
+});
+const bandText = (c, D, x, y, w, yEnd, cols, px, color, face) => { if (yEnd - y > px * 5) flow(c, D.art.join(' '), x, y, w, yEnd - y, cols, px * 1.5, px, px * 1.3, color, face || FF.gar, true); }; // kolom artikel di sisa ruang di bawah jendela
+const freeText = (c, D, r, px, color, face) => { if (r.w > px * 9 && r.h > px * 4) flow(c, D.art.join(' '), r.x, r.y, r.w, r.h, 1, px * 1.2, px, px * 1.3, color, face || FF.gar, false); }; // isi ruang kosong di sisi jendela dengan teks artikel
+
+function tempo(c, w, h, D, P, K) { // Tempo Doeloe: kertas sepia tua, bingkai ganda, jendela bertangga dengan kolom teks di sisinya
+  const s = w / 1000, nar = K.narrow, m = (nar ? 46 : 62) * s, iw = w - 2 * m, W = [], ink = '#2b1d10', ac = P.accent && P.accent !== '#000000' ? P.accent : '#8b2e1a';
+  paper(c, w, h, { paper: '#e6d3a8', age: 1.4 }, 41); c.strokeStyle = ink; c.lineWidth = 3.5 * s; c.strokeRect(m * .4, m * .4, w - m * .8, h - m * .8); c.lineWidth = 1 * s; c.strokeRect(m * .58, m * .58, w - m * 1.16, h - m * 1.16);
+  let y = m * .95; const mp = (nar ? 11 : 13.5) * s;
+  T(c, D.edition.toUpperCase(), m, y + mp, { face: FF.type, px: mp, color: ink, ls: mp * .1, max: iw * .32 }); T(c, D.dateShort.toUpperCase(), w - m, y + mp, { face: FF.type, px: mp, color: ink, align: 'right', ls: mp * .1, max: iw * .32 });
+  y += mp + 10 * s; c.fillStyle = ink; c.fillRect(m, y, iw, 3 * s); c.fillRect(m, y + 6 * s, iw, 1 * s); y += 14 * s;
+  const mf = FF.cas; let px = (nar ? 100 : 128) * s; c.letterSpacing = s + 'px'; setF(c, mf, px, 'bold'); while (c.measureText(D.mast).width > iw && px > 10) { px -= 1; setF(c, mf, px, 'bold'); } c.letterSpacing = '0px';
+  T(c, D.mast, w / 2, y + px * .8, { face: mf, px, color: ink, align: 'center', st: 'bold', ls: s }); y += px * .98 + 4 * s;
+  T(c, '✦  ' + D.motto.replace(/"/g, '') + '  ✦', w / 2, y + 14 * s, { face: FF.gar, px: (nar ? 14 : 17) * s, color: ac, align: 'center', st: 'italic', max: iw }); y += 28 * s; c.fillStyle = ink; c.fillRect(m, y, iw, 1.2 * s); c.fillRect(m, y + 4 * s, iw, 3 * s); y += 24 * s;
+  const hf = fitLines(c, D.head.toUpperCase(), FF.cas, 'bold', iw, (nar ? 70 : 86) * s, 28 * s, 3); setF(c, FF.cas, hf.px, 'bold'); hf.lines.forEach(l => { T(c, l, w / 2, y + hf.px * .85, { face: FF.cas, px: hf.px, color: ink, align: 'center', st: 'bold', ls: hf.px * .02, max: iw }); y += hf.px * .95; }); y += 8 * s;
+  const sp = (nar ? 15 : 20) * s; T(c, D.sub, w / 2, y + sp, { face: FF.gar, px: sp, color: '#4a3520', align: 'center', st: 'italic', max: iw }); y += sp * 1.9; c.fillStyle = ink; c.fillRect(m, y, iw, 1.2 * s); y += 16 * s;
+  const F = (nar ? 40 : 52) * s, zh = h - m - F - y, gp = 14 * s; zoneBoxes(c, W, 'stairs', m, y, iw, zh, gp, 5 * s, ink);
+  W.forEach(q => { c.strokeStyle = '#e6d3a8'; c.lineWidth = 1.5 * s; c.strokeRect(q.x - 3 * s, q.y - 3 * s, q.w + 6 * s, q.h + 6 * s); });
+  const tp = (nar ? 13 : 15) * s, a = W[0], b = W[W.length - 1];
+  if (a) freeText(c, D, { x: a.x + a.w + 16 * s, y: a.y, w: m + iw - a.x - a.w - 16 * s, h: a.h }, tp, ink, FF.gar);
+  if (b && W.length > 1) freeText(c, D, { x: m, y: b.y, w: b.x - m - 16 * s, h: b.h }, tp, ink, FF.gar);
+  const lowT = Math.max(...W.map(q => q.y + q.h)) + 22 * s; bandText(c, D, m, lowT, iw, h - m - F * .8 - 10 * s, nar ? 2 : 3, tp, ink, FF.gar);
+  c.fillStyle = ink; c.fillRect(m, h - m - F * .8, iw, 1.2 * s); T(c, D.footer, w / 2, h - m - F * .3, { face: FF.type, px: (nar ? 9.5 : 12) * s, color: ink, align: 'center', max: iw, ls: s * .6 });
+  holes(c, W); return W;
+}
+
+function tabloid(c, w, h, D, P, K) { // tabloid harian: pita merah raksasa, judul bersorot kuning, 1 foto hero + tumpukan, nomor merah
+  const s = w / 1000, nar = K.narrow, m = (nar ? 36 : 48) * s, iw = w - 2 * m, W = [], ink = '#111', red = P.accent && P.accent !== '#000000' ? P.accent : '#d9141e', yel = '#ffe600';
+  c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); const bh = (nar ? 130 : 170) * s; c.fillStyle = red; c.fillRect(0, 0, w, bh);
+  T(c, brandWord(D) + ' DAILY', w / 2, bh * .78, { face: FF.beb, px: bh * .85, color: '#fff', align: 'center', ls: bh * .02, max: iw }); c.fillStyle = ink; c.fillRect(0, bh, w, 28 * s);
+  T(c, D.edition.toUpperCase() + '   ·   ' + D.dateShort.toUpperCase() + '   ·   ' + D.price.toUpperCase(), w / 2, bh + 19 * s, { face: FF.src, px: 12 * s, color: '#fff', align: 'center', ls: 2 * s, max: iw, st: 'bold' });
+  let y = bh + 28 * s + 24 * s; const hf = fitLines(c, D.head.toUpperCase(), FF.beb, '', iw * .98, (nar ? 120 : 150) * s, 46 * s, 3);
+  hf.lines.forEach(l => { setF(c, FF.beb, hf.px); const lw = c.measureText(l).width + 24 * s; c.fillStyle = yel; c.fillRect(m, y, lw, hf.px * .92); T(c, l, m + 12 * s, y + hf.px * .78, { face: FF.beb, px: hf.px, color: ink, ls: hf.px * .005 }); y += hf.px * .98; }); y += 10 * s;
+  const sp = (nar ? 17 : 22) * s; T(c, D.sub, m, y + sp, { face: FF.src, px: sp, color: red, st: 'bold', max: iw * .66 }); const bx = w - m - 56 * s, by = y + sp * .4, R1 = 56 * s;
+  c.fillStyle = yel; c.strokeStyle = ink; c.lineWidth = 3 * s; c.beginPath(); for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, r = i % 2 ? R1 * .78 : R1; c.lineTo(bx + Math.cos(a) * r, by + Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); T(c, 'EKSKLUSIF!', bx, by + 7 * s, { face: FF.beb, px: 24 * s, color: red, align: 'center', max: R1 * 1.3 }); y += sp * 1.9 + 8 * s + R1 * .5;
+  const F = (nar ? 44 : 56) * s, zh = h - F - y - 14 * s, gp = 12 * s; zoneBoxes(c, W, 'side', m, y, iw, zh, gp, 5 * s, ink);
+  W.forEach(q => { c.fillStyle = red; c.beginPath(); c.arc(q.x, q.y, 20 * s, 0, 7); c.fill(); T(c, String(q.n), q.x, q.y + 8 * s, { face: FF.beb, px: 26 * s, color: '#fff', align: 'center' }); });
+  const a = W[0], low = Math.max(...W.map(q => q.y + q.h)); if (a) freeText(c, D, { x: a.x, y: a.y + a.h + 16 * s, w: a.w, h: low - a.y - a.h - 16 * s }, (nar ? 14 : 16) * s, ink, FF.src);
+  bandText(c, D, m, low + 22 * s, iw, h - F - 12 * s, nar ? 2 : 3, (nar ? 14 : 16) * s, ink, FF.src);
+  c.fillStyle = ink; c.fillRect(0, h - F, w, F); T(c, D.footer.toUpperCase(), w / 2, h - F * .38, { face: FF.src, px: (nar ? 10 : 12) * s, color: '#fff', align: 'center', max: iw, ls: 2 * s, st: 'bold' });
+  holes(c, W); return W;
+}
+
+function pop(c, w, h, D, P, K) { // pesta pop: gradasi magenta-oranye, confetti, judul miring, jendela bertingkat makin kecil dengan bingkai putih bersorot
+  const s = w / 1000, nar = K.narrow, m = (nar ? 44 : 60) * s, iw = w - 2 * m, W = [], ink = '#3a0d3a', g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#ff3d8b'); g.addColorStop(.6, '#ff8a3d'); g.addColorStop(1, '#ffc93d'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const r = rnd(77), cols = ['#ffffff', '#2fe6d1', '#ffe600', '#7a3bff', '#ff3d8b']; for (let i = 0; i < 170; i++) { c.fillStyle = cols[i % 5] + (r() < .5 ? 'cc' : '88'); const x = r() * w, y = r() * h, z = (5 + r() * 14) * s; if (r() < .5) { c.beginPath(); c.arc(x, y, z / 2, 0, 7); c.fill(); } else { c.save(); c.translate(x, y); c.rotate(r() * 6); c.fillRect(-z, -z / 3, z * 2, z * .6); c.restore(); } }
+  let y = m * .8; c.fillStyle = ink; const pw = Math.min(iw * .7, 420 * s); c.beginPath(); c.roundRect(m, y, pw, 40 * s, 20 * s); c.fill(); T(c, brandWord(D) + ' PARTY TIMES', m + pw / 2, y + 27 * s, { face: FF.beb, px: 26 * s, color: '#fff', align: 'center', ls: 4 * s, max: pw - 24 * s }); T(c, D.dateShort.toUpperCase(), w - m, y + 27 * s, { face: FF.src, px: 13 * s, color: ink, align: 'right', st: 'bold', ls: 2 * s, max: iw * .26 }); y += 70 * s;
+  c.save(); c.translate(w / 2, y); c.rotate(-.045); const hf = fitLines(c, D.head.toUpperCase(), FF.beb, '', iw * .96, (nar ? 130 : 170) * s, 50 * s, 2); setF(c, FF.beb, hf.px); let hy = 0;
+  hf.lines.forEach(l => { T(c, l, 5 * s, hy + hf.px * .85 + 5 * s, { face: FF.beb, px: hf.px, color: ink, align: 'center', ls: hf.px * .01 }); T(c, l, 0, hy + hf.px * .85, { face: FF.beb, px: hf.px, color: '#fff', align: 'center', ls: hf.px * .01 }); hy += hf.px * .9; }); c.restore(); y += hy + 14 * s;
+  const sp = (nar ? 16 : 22) * s; T(c, D.sub, w / 2, y + sp, { face: FF.src, px: sp, color: ink, align: 'center', st: 'bold', max: iw }); y += sp * 2;
+  const F = (nar ? 50 : 66) * s, zh = h - m - F - y; c.save(); c.shadowColor = 'rgba(58,13,58,.45)'; c.shadowBlur = 20 * s; c.shadowOffsetY = 9 * s; zoneBoxes(c, W, 'funnel', m, y, iw, zh, 16 * s, 14 * s, '#fff'); c.restore();
+  const b = W[W.length - 1]; if (b) { c.fillStyle = '#ffe600'; c.strokeStyle = ink; c.lineWidth = 3 * s; const bx = Math.min(w - m - 40 * s, b.x + b.w), by = b.y + b.h, R1 = 46 * s; c.beginPath(); for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, rr = i % 2 ? R1 * .76 : R1; c.lineTo(bx + Math.cos(a) * rr, by + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); T(c, 'SNAP!', bx, by + 8 * s, { face: FF.beb, px: 26 * s, color: ink, align: 'center', max: R1 * 1.2 }); }
+  c.fillStyle = ink; c.beginPath(); c.roundRect(m, h - m - F * .55, iw, 36 * s, 18 * s); c.fill(); T(c, D.footer, w / 2, h - m - F * .55 + 24 * s, { face: FF.src, px: (nar ? 10.5 : 13) * s, color: '#fff', align: 'center', max: iw - 30 * s, ls: s });
+  holes(c, W); return W;
+}
+
+function brother(c, w, h, D, P, K) { // grid bersih: sisi gelap bertulisan vertikal, judul rata kiri raksasa, jendela 1-2-1 bergantian lebar dan sempit
+  const s = w / 1000, nar = K.narrow, sb = (nar ? 78 : 110) * s, m = (nar ? 36 : 50) * s, x0 = sb + m, iw = w - x0 - m, W = [], ink = '#14161c', ac = P.accent && P.accent !== '#000000' ? P.accent : '#ff5a1f';
+  c.fillStyle = '#f2f0ea'; c.fillRect(0, 0, w, h); c.fillStyle = ink; c.fillRect(0, 0, sb, h); c.fillStyle = ac; c.fillRect(sb, 0, 10 * s, h);
+  c.save(); c.translate(sb * .72, h - m); c.rotate(-Math.PI / 2); T(c, brandWord(D), 0, 0, { face: FF.beb, px: sb * .78, color: '#fff', ls: sb * .08, max: h * .62 }); T(c, D.edition.toUpperCase(), h * .66, 0, { face: FF.src, px: 14 * s, color: ac, ls: 4 * s, st: 'bold', max: h * .25 }); c.restore();
+  let y = m * .9; T(c, D.dateShort.toUpperCase() + '  ·  ' + (D.place || '').toUpperCase(), x0, y + 14 * s, { face: FF.src, px: 13 * s, color: ink, ls: 3 * s, st: 'bold', max: iw }); y += 40 * s;
+  const hf = fitLines(c, D.head.toUpperCase(), FF.beb, '', iw, (nar ? 130 : 160) * s, 46 * s, 3); hf.lines.forEach(l => { T(c, l, x0, y + hf.px * .85, { face: FF.beb, px: hf.px, color: ink, ls: hf.px * .005, max: iw }); y += hf.px * .9; }); y += 10 * s;
+  c.fillStyle = ac; c.fillRect(x0, y, 80 * s, 8 * s); y += 26 * s; const sp = (nar ? 16 : 21) * s, sl = fitLines(c, D.sub, FF.src, '', iw * .9, sp, sp * .7, 2); sl.lines.forEach(l => { T(c, l, x0, y + sl.px, { face: FF.src, px: sl.px, color: '#444' }); y += sl.px * 1.3; }); y += 18 * s;
+  const F = (nar ? 36 : 44) * s, zh = h - m - F - y; zoneBoxes(c, W, 'twin', x0, y, iw, zh, 12 * s, 4 * s, ink);
+  W.forEach(q => T(c, String(q.n).padStart(2, '0'), q.x + q.w, q.y + q.h + 18 * s, { face: FF.beb, px: 18 * s, color: ac, align: 'right', ls: s }));
+  bandText(c, D, x0, Math.max(...W.map(q => q.y + q.h)) + 34 * s, iw, h - m * 1.05, nar ? 1 : 2, (nar ? 13 : 16) * s, '#333', FF.src);
+  T(c, D.footer, x0, h - m * .7, { face: FF.src, px: (nar ? 9.5 : 11.5) * s, color: '#666', max: iw, ls: s });
+  holes(c, W); return W;
+}
+
 const STYLES = {
   'koran-klasik': { label: 'Koran Klasik', fn: news, desc: 'Kertas tua, tinta hitam, masthead serif, kolom artikel', pal: P => ({ ...P }) },
   'koran-modern': { label: 'Koran Modern', fn: news, desc: 'Kertas bersih, pita masthead berwarna, judul sans', pal: P => ({ ...P, mastBand: true, mastFace: P.mastFace && P.mastFace !== 'cas' ? P.mastFace : 'beb' }) },
@@ -226,6 +366,13 @@ const STYLES = {
   retro: { label: 'Retro 70-an', fn: retro, desc: 'Pita matahari terbenam, krem hangat, bingkai coklat tebal', pal: P => ({ ...P, paper: '#f4e6c8' }) },
   artdeco: { label: 'Art Deco Emas', fn: artdeco, desc: 'Biru malam, kipas emas, bingkai ganda ala Great Gatsby', pal: P => ({ ...P, paper: '#0d1830' }) },
   'bingkai-gambar': { label: 'Bingkai dari Gambar', fn: bingkai, desc: 'Pakai gambar bingkai sendiri (ChatGPT/Canva), teks bisa diubah', pal: P => ({ ...P, paper: '#222222' }) },
+  vogue: { label: 'Sampul Fashion', fn: vogue, tiles: 'cover', desc: 'Masthead serif raksasa, foto hero penuh, baris foto kecil, judul besar ala majalah mode', pal: P => ({ ...P }) },
+  beauty: { label: 'Beauty Editorial', fn: beauty, tiles: 'stag', desc: 'Blush dan krim, judul serif italic, foto selang-seling kiri-kanan', pal: P => ({ ...P }) },
+  fashion: { label: 'Fashion Grid', fn: fashion, tiles: 'collage', desc: 'Warna pekat, tipografi sans besar, kolase jendela asimetris', pal: P => ({ ...P }) },
+  tempo: { label: 'Tempo Doeloe', fn: tempo, tiles: 'stairs', desc: 'Kertas sepia tua, bingkai ganda, jendela bertangga dengan kolom teks di sisinya', pal: P => ({ ...P }) },
+  tabloid: { label: 'Tabloid Harian', fn: tabloid, tiles: 'side', desc: 'Pita merah raksasa, judul bersorot kuning, foto hero dan tumpukan bernomor', pal: P => ({ ...P }) },
+  pop: { label: 'Pesta Pop', fn: pop, tiles: 'funnel', desc: 'Gradasi magenta-oranye, confetti, judul miring, jendela makin kecil bersorot', pal: P => ({ ...P }) },
+  brother: { label: 'Brother Grid', fn: brother, tiles: 'twin', desc: 'Sisi gelap bertulisan vertikal, judul rata kiri, jendela 1-2-1 lebar dan sempit', pal: P => ({ ...P }) },
   editorial: { label: 'Editorial Minimal', fn: editorial, desc: 'Putih bersih, garis tipis, judul italic besar', pal: P => ({ ...P }) },
 };
 
@@ -238,7 +385,7 @@ function buildTemplate0(fmtKey, styleKey, D, P, ill) {
     const ww = st.fn(c, cw, ch, D, p, { narrow: cw / ch < .62, ill }); c.restore(); ww.forEach(q => wins.push({ ...q, x: q.x + i * cw, y: q.y + j * ch }));
     if (grid && i > 0) { c.fillStyle = 'rgba(0,0,0,.35)'; [0, F.h - 30].forEach(yy => c.fillRect(i * cw - 1, yy, 2, 30)); }
   }
-  if (gc * gr === 1 && window.WIN_OVR && window.WIN_COUNT > 3) for (let i = 3; i < WIN_COUNT; i++) { const o = WIN_OVR[i]; if (!o) continue; const q = { x: o.x * cw, y: o.y * ch, w: o.w * cw, h: o.h * ch, n: i + 1 }, bw = 8 * cw / 1000; c.fillStyle = p.ink; c.fillRect(q.x - bw, q.y - bw, q.w + 2 * bw, q.h + 2 * bw); c.clearRect(q.x, q.y, q.w, q.h); wins.push(q); }
+  if (gc * gr === 1 && window.WIN_OVR && window.WIN_COUNT > 3 && !st.tiles) for (let i = 3; i < WIN_COUNT; i++) { const o = WIN_OVR[i]; if (!o) continue; const q = { x: o.x * cw, y: o.y * ch, w: o.w * cw, h: o.h * ch, n: i + 1 }, bw = 8 * cw / 1000; c.fillStyle = p.ink; c.fillRect(q.x - bw, q.y - bw, q.w + 2 * bw, q.h + 2 * bw); c.clearRect(q.x, q.y, q.w, q.h); wins.push(q); }
   return { single: gc * gr === 1, canvas: cv, wins, xml: toXml(F, `Vixv ${st.label}${window.WIN_COUNT && WIN_COUNT !== 3 ? ' ' + WIN_COUNT + ' Foto' : ''}${styleKey === 'bingkai-gambar' && window.FRAME && FRAME.tag ? ' ' + FRAME.tag : ''} - ${D.eventLabel} - ${F.name}`, wins, p.paper), pal: p };
 }
 function toXml(F, name, wins, bg) {
@@ -257,6 +404,7 @@ function previewCanvas(t, max = 900) { // bingkai di atas foto contoh berwarna
 const WIN_AR = 16 / 9;
 function presetFor(N, styleKey, wins, cw, ch) {
   const f = wins.map(q => ({ x: q.x / cw, y: q.y / ch, w: q.w / cw, h: q.h / ch })), R = WIN_AR;
+  if (STYLES[styleKey].tiles && window.ZONE) { const z = window.ZONE, zw = z.w * cw, zh = z.h * ch; return tileFit(STYLES[styleKey].tiles, N, z.x * cw, z.y * ch, zw, zh, Math.max(10, cw * .012)).map(q => ({ x: q.x / cw, y: q.y / ch, w: q.w / cw, h: q.h / ch })); }
   if (styleKey === 'majalah') { // sampul: hero 16:9 selebar halaman + kotak kecil 16:9 bertumpuk dari bawah kanan
     const hh = cw / R / ch, hero = { x: 0, y: Math.max(.17, .555 - hh), w: 1, h: hh }, out = [hero];
     const sm = f[1], sh = sm.w * cw / R / ch, gp = .012, bottom = f[2].y + f[2].h;

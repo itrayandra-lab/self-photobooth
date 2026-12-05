@@ -155,7 +155,7 @@ try {
     try {
         require_once __DIR__ . '/../../lib/print.php';
         $ps = print_settings();
-        if (!empty($ps['auto_print'])) print_photo(UPLOAD_DIR . '/' . basename($imageUrl), $ps);
+        if (!empty($ps['auto_print']) && empty($ps['pay_enabled'])) print_photo(UPLOAD_DIR . '/' . basename($imageUrl), $ps);
     } catch (Throwable $e) { error_log('auto print: ' . $e->getMessage()); }
 
     jsonResponse([

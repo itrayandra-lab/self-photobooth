@@ -10,8 +10,9 @@ label{display:block;margin:8px 0 2px;color:var(--m);font-size:12px}select,input[
 .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}.chk label{display:flex;gap:6px;align-items:center;margin:3px 0;color:var(--t);font-size:13px}
 button{background:var(--a);color:#111;border:0;border-radius:7px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer;margin:4px 6px 0 0}button.g{background:#232a37;color:var(--t)}
 #pv{max-width:100%;max-height:82vh;display:block;margin:0 auto;border:1px solid var(--l);background:#222;border-radius:6px}.st{color:var(--m);margin:8px 0}#log{white-space:pre-wrap;font:12px/1.5 Consolas,monospace;color:#9bd1a0;max-height:200px;overflow:auto}
+body.embed #hd,body.embed #p-lib,body.embed #p-batch{display:none}body.embed main{padding:10px;gap:12px}body.embed #pv{max-height:70vh}
 </style></head><body>
-<header><h1>Studio Template LumaBooth</h1><span>pilih format, gaya, acara → isi teks → simpan zip → Import di LumaBooth (Photo Layout)</span></header>
+<header id="hd"><h1>Studio Template LumaBooth</h1><span>pilih format, gaya, acara → isi teks → simpan zip → Import di LumaBooth (Photo Layout)</span></header>
 <main>
 <div>
  <div class="p"><h2>1 · Pilih</h2>
@@ -36,9 +37,9 @@ button{background:var(--a);color:#111;border:0;border-radius:7px;padding:9px 14p
 <div>
  <div class="p"><div style="position:relative;display:table;margin:0 auto"><canvas id="pv" style="max-width:100%"></canvas><div id="ov" style="display:none;position:absolute;inset:0"></div></div><div class="st" id="status"></div>
   <label style="display:inline"><input type="checkbox" id="ed-on"> Atur jendela foto sendiri (seret kotak kuning; sudut = ukuran)</label> <button id="ed-reset" class="g">Reset jendela</button><br>
-  <button id="b-prev" class="g">Gambar ulang</button><button id="b-save">Simpan template ini (zip)</button></div>
- <div class="p"><h2>Koleksi yang sudah dibuat <span id="libn"></span></h2><div id="lib" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:340px;overflow:auto"></div></div>
- <div class="p"><h2>3 · Koleksi sekaligus</h2>
+  <button id="b-prev" class="g">Gambar ulang</button><button id="b-save">Simpan template ini (zip)</button><button id="b-savenew" class="g" style="display:none">Simpan sebagai frame baru</button></div>
+ <div class="p" id="p-lib"><h2>Koleksi yang sudah dibuat <span id="libn"></span></h2><div id="lib" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:340px;overflow:auto"></div></div>
+ <div class="p" id="p-batch"><h2>3 · Koleksi sekaligus</h2>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px"><div class="chk"><b>Ukuran</b><div id="bfs"></div></div><div class="chk"><b>Jumlah foto</b><div><label><input type=checkbox name=bc value=3 checked> 3 foto</label><label><input type=checkbox name=bc value=2> 2 foto</label><label><input type=checkbox name=bc value=4> 4 foto</label></div><b>Gaya</b><div id="bss"></div></div><div class="chk"><b>Acara</b><div id="bes"></div></div></div>
   <p class="st">Memakai merek yang dipilih di atas dan teks bawaan tiap acara. Hasil: <span id="count"></span></p><button id="b-batch">Buat koleksi</button><pre id="log"></pre></div>
 </div></main>

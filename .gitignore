@@ -28,3 +28,8 @@ public/settings_err.log
 
 # Sesi remote HP (sementara)
 data/remote/
+data/print-cd/
+data/print-jobs/
+data/print-sweep.txt
+data/print.log
+data/frame-designs/

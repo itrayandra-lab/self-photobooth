@@ -9,7 +9,7 @@
 (() => {
   'use strict';
   const SIM = /[?&]handsim=1/.test(location.search);
-  const DWELL = 1100, HOLD = 1000, GO = 800, LOST_MS = 700, FPS_MS = 66; // ~15 fps
+  let DWELL = 1100; const HOLD = 1000, GO = 800, LOST_MS = 700, FPS_MS = 66; // ~15 fps
   const REG = { x0: 0.12, w: 0.76, y0: 0.10, h: 0.75 };     // bagian bingkai kamera yang dipetakan ke seluruh layar
   const SEL = 'button:not(.is-selected),a[href],[data-count],[data-kiosk-back],.template-frame:not(.is-selected),[role=button],.share-icon-button';
   const $ = (s) => document.querySelector(s);
@@ -318,7 +318,7 @@
   async function init() {
     let enabled = SIM;
     if (!SIM) {
-      try { enabled = !!(await (await fetch('/api/settings.php')).json()).data?.hand_control; } catch { enabled = false; }
+      try { const d = (await (await fetch('/api/settings.php')).json()).data || {}; enabled = !!d.hand_control; DWELL = Math.min(3000, Math.max(500, +d.hand_dwell_ms || 1100)); } catch { enabled = false; }
     }
     if (!enabled) return; // mati: tidak ada perubahan apa pun pada kios
     build(); S.on = true; tick(); setInterval(tick, 500); setInterval(() => flush(), 80);

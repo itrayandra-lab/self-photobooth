@@ -55,6 +55,10 @@ class PhotoBoothApp {
 
   init() {
     this.bindNavEvents();
+    // tema welcome per kios (dari remote.js setelah daftar sidik jari) dan putar layar: gambar ulang welcome
+    const redraw = () => { if (this.phase === 'welcome') this.renderPhase(); };
+    window.addEventListener('pb-kiosk', redraw);
+    window.matchMedia('(orientation: landscape)').addEventListener('change', redraw);
     this.startIdleWatch();
     // Render the welcome screen immediately with shipped defaults so the
     // kiosk never shows a blank page while waiting on the database/API.
@@ -62,19 +66,20 @@ class PhotoBoothApp {
     // Welcome sudah dirender langsung oleh PHP supaya tidak menunggu database.
     // Konfigurasi dimuat paralel dan baru diwajibkan ketika masuk pemilihan frame.
     this.configPromise = this.loadConfig().then(() => {
-      if (this.phase === 'welcome') this.applyWelcomeAssets();
+      if (this.phase === 'welcome') { if (this.welcomeThemeSetting) document.querySelector('.welcome-land')?.setAttribute('data-theme', this.welcomeTheme()); this.applyWelcomeAssets(); }
       else if (this.phase === 'template' || this.phase === 'camera') this.renderPhase();
     });
   }
 
   async loadConfig() {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 2500);
+    const timeoutId = setTimeout(() => controller.abort(), 20000); // lewat tunnel/internet lambat 2,5 dtk terlalu pendek: frame, jumlah foto, dan tombol Cetak hilang (welcome sudah dirender PHP, jadi tidak ada layar kosong)
     try {
       const res = await fetch('/api/settings.php', { signal: controller.signal });
       if (res.ok) {
         const data = await res.json();
         if (data.success && data.data) {
+          window.pbCfg = data.data; // pengaturan admin (hitung mundur, jeda, waktu diam) dibaca kamera & layar bagikan
           this.frameUsed = data.data.active_frame || 'frame_2';
           // Server list is the source of truth (admin may delete/upload frames);
           // keep the shipped defaults only if the server returns none.
@@ -84,6 +89,7 @@ class PhotoBoothApp {
           if (Object.keys(shown).length) this.availableFrames = shown;
           this.frameMeta = data.data.frame_meta || {};
           this.maxSlides = Math.min(9, Math.max(3, parseInt(data.data.max_slides, 10) || 6));
+          this.printButton = data.data.print_button !== false;
           if (!this.availableFrames[this.frameUsed]) {
             this.frameUsed = Object.keys(this.availableFrames)[0] || 'frame_2';
           }
@@ -91,6 +97,7 @@ class PhotoBoothApp {
           this.welcomeVideoUrl = data.data.welcome_video_url || this.welcomeVideoUrl;
           this.welcomeFrameUrl = data.data.welcome_frame_url || this.welcomeFrameUrl;
           this.welcomeButtonUrl = data.data.welcome_button_url || this.welcomeButtonUrl;
+          this.welcomeThemeSetting = data.data.welcome_theme || '';
           const configuredBase = (data.data.base_url || '').replace(/\/$/, '');
           this.publicBaseUrl = configuredBase && configuredBase !== 'http://localhost:8000'
             ? configuredBase
@@ -141,7 +148,8 @@ class PhotoBoothApp {
       const modeBtn = e.target.closest('[data-mode]');
       if (modeBtn) { this.mode = modeBtn.dataset.mode; this.photoCount = null; this.cat = 'all'; this.renderPhase(); return; }
       const countBtn = e.target.closest('[data-count]');
-      if (countBtn) { this.photoCount = +countBtn.dataset.count; this.cat = 'all'; this.renderPhase(); return; }
+      if (countBtn) { const n = +countBtn.dataset.count; if (!e.isTrusted || n === this.cntSel) { this.photoCount = n; this.cat = 'all'; this.renderPhase(); } else { this.cntSel = n; this.updateCountGallery(); } return; }
+      if (e.target.closest('#btn-pick-count')) { this.photoCount = this.cntSel; this.cat = 'all'; this.renderPhase(); return; }
       const catBtn = e.target.closest('[data-cat]');
       if (catBtn) { this.cat = catBtn.dataset.cat; this.renderPhase(); return; }
       const backButton = e.target.closest('[data-kiosk-back]');
@@ -214,6 +222,7 @@ class PhotoBoothApp {
       if (e.target.id === "btn-close-qr" || e.target.closest("#btn-close-qr")) {
         this.showQRCode();
       }
+      if (e.target.closest("#btn-print")) this.printPhoto();
       // Success phase
       if (e.target.id === "btn-kembali" || e.target.closest("#btn-kembali")) {
         this.handleReset();
@@ -279,7 +288,8 @@ class PhotoBoothApp {
       this.hideIdleToast();
       return;
     }
-    const limit = this.phase === 'success' ? IDLE_SUCCESS_TIMEOUT_MS : IDLE_TIMEOUT_MS;
+    const c = window.pbCfg || {}, num = (v, d, lo, hi) => Math.min(hi, Math.max(lo, +v || d)) * 1000;
+    const limit = this.phase === 'success' ? num(c.idle_success_sec, 30, 10, 600) : num(c.idle_share_sec, 90, 20, 900);
     const left = limit - (Date.now() - this.lastActivity);
     if (left <= 0) {
       this.hideIdleToast();
@@ -384,7 +394,37 @@ class PhotoBoothApp {
     }
   }
 
+  /** Layar landscape (kios lebar/tablet): welcome HTML/CSS sendiri; potret tetap memakai welcome 9:16. */
+  isLandscape() { return window.matchMedia('(orientation: landscape) and (min-width: 700px)').matches; }
+
+  welcomeTheme() {
+    const t = (window.PB_KIOSK && window.PB_KIOSK.theme) || this.welcomeThemeSetting || 'aurora';
+    return /^[a-z0-9_-]{1,20}$/.test(t) ? t : 'aurora';
+  }
+
+  renderWelcomeLandscape(mount) {
+    document.body.classList.add('welcome-land-on');
+    mount.innerHTML = `
+      <section class="welcome-shell welcome-land" data-theme="${this.esc(this.welcomeTheme())}" aria-label="Selamat datang di ${this.esc(this.siteName)}">
+        <div class="wl-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="wl-copy">
+          <p class="wl-kicker">Photo Booth</p>
+          <h1 class="wl-title">${this.esc(this.siteName)}</h1>
+          <p class="wl-sub">Berfoto seru, hasilnya langsung jadi dan bisa dibawa pulang.</p>
+          <ol class="wl-steps"><li><b>1</b>Pilih frame</li><li><b>2</b>Berpose</li><li><b>3</b>Simpan &amp; bagikan</li></ol>
+          <button id="btn-welcome-start" class="wl-start" aria-label="Mulai photo booth"><span>Sentuh untuk mulai</span><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="wl-cam">
+          <div class="welcome-camera-placeholder" aria-hidden="true">Menyiapkan kamera…</div>
+          <video class="welcome-camera" id="welcome-camera" autoplay playsinline muted aria-label="Live camera preview"></video>
+        </div>
+      </section>`;
+    this.startWelcomeCamera();
+  }
+
   renderWelcomePhase(mount) {
+    document.body.classList.remove('welcome-land-on');
+    if (this.isLandscape()) return this.renderWelcomeLandscape(mount);
     mount.innerHTML = `
       <section class="welcome-shell" aria-label="Selamat datang di ${this.esc(this.siteName)}">
         <img class="welcome-frame-overlay" src="${this.esc(this.welcomeFrameUrl)}" alt="" aria-hidden="true" />
@@ -461,8 +501,8 @@ class PhotoBoothApp {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
-          width: { ideal: 640 },
-          height: { ideal: 360 },
+          width: { ideal: this.isLandscape() ? 1280 : 640 },
+          height: { ideal: this.isLandscape() ? 720 : 360 },
           aspectRatio: { ideal: 16 / 9 },
           facingMode: 'user',
         },
@@ -589,17 +629,42 @@ class PhotoBoothApp {
   }
   keysFor(n) { return this.modeKeys().filter((k) => this.frameN(k) === n).slice(0, this.maxSlides); } // batas dari admin (default 6, maks 9)
 
-  renderCountPhase(mount, counts) {
+  renderCountPhase(mount, counts) { // karusel yang sama dengan pilihan frame; tombol HP tetap 2/3/4 (cmd count:N)
+    if (!counts.includes(this.cntSel)) this.cntSel = counts[0];
     mount.innerHTML = `
       <section class="choice-screen template-screen">
         ${this.backButtonMarkup('welcome', 'Kembali')}
-        <div class="choice-heading"><h1>Mau berapa foto?</h1><p>Pilih jumlah foto di frame</p></div>
-        <div class="count-grid">${counts.map((n) => { const k = this.keysFor(n)[0]; return `
-          <button class="count-card" data-count="${n}">
-            <span class="count-prev" style="--ar:${this.frameAr(k)}"><img src="${this.availableFrames[k]}" alt="" draggable="false"></span>
-            <b>${n} foto</b><small>${this.keysFor(n).length} pilihan frame</small>
+        <div class="choice-heading"><h1>Mau berapa foto?</h1></div>
+        <p class="tpl-label" id="tpl-label"></p>
+        <div id="cnt-big" style="text-align:center;font-size:clamp(1.6rem,5vw,2.6rem);font-weight:900;color:#fff;line-height:1;margin:.6rem 0 -.4rem;position:relative;z-index:5"></div>
+        <div class="template-gallery" id="template-frame-list">${counts.map((n) => { const k = this.keysFor(n)[0]; return `
+          <button class="frame-thumb template-frame" data-count="${n}" style="--ar:${this.frameAr(k)}" aria-label="${n} foto">
+            <span class="template-frame-art"><img src="${this.availableFrames[k]}" alt="${n} foto" decoding="async" draggable="false" /></span>
           </button>`; }).join('')}</div>
+        <div class="template-action-dock">
+          <div class="gallery-navigation">
+            <button id="btn-frame-prev" class="gallery-arrow" aria-label="Sebelumnya">&#8592;</button>
+            <div class="gallery-dots">${counts.map((n) => `<button class="frame-dot" data-cdot="${n}" aria-label="${n} foto"></button>`).join('')}</div>
+            <button id="btn-frame-next" class="gallery-arrow" aria-label="Berikutnya">&#8594;</button>
+          </div>
+          <button id="btn-pick-count" class="kiosk-button">Pilih <span id="cnt-n"></span> foto <span>→</span></button>
+        </div>
       </section>`;
+    this.updateCountGallery(); this.bindTemplateGestures();
+  }
+
+  updateCountGallery() {
+    const cards = [...document.querySelectorAll('.template-frame[data-count]')], ns = cards.map((c) => +c.dataset.count), sel = Math.max(0, ns.indexOf(this.cntSel));
+    cards.forEach((c, i) => {
+      let o = i - sel; if (o > ns.length / 2) o -= ns.length; if (o < -ns.length / 2) o += ns.length;
+      c.dataset.position = String(Math.max(-2, Math.min(2, o))); c.classList.toggle('is-hidden', Math.abs(o) > 2);
+      c.classList.toggle('is-selected', i === sel); c.setAttribute('aria-pressed', i === sel);
+      c.querySelector('.template-check')?.remove(); if (i === sel) c.insertAdjacentHTML('beforeend', '<span class="template-check" aria-hidden="true">&#10003;</span>');
+    });
+    document.querySelectorAll('.frame-dot[data-cdot]').forEach((d) => d.classList.toggle('is-selected', +d.dataset.cdot === this.cntSel));
+    const lab = document.getElementById('tpl-label'); if (lab) lab.innerHTML = `<b>${this.cntSel} foto</b> · ${this.keysFor(this.cntSel).length} pilihan frame`;
+    const big = document.getElementById('cnt-big'); if (big) big.textContent = this.cntSel + ' foto per frame'; const fit = () => { const c = document.querySelector('.template-frame[data-count].is-selected img'); if (!c) return; big.style.transform = ''; const d = c.getBoundingClientRect().top - big.getBoundingClientRect().bottom - 30; big.style.transform = 'translateY(' + Math.max(0, d) + 'px)'; }; cancelAnimationFrame(this._fitRaf); const t0 = performance.now(); const loop = () => { fit(); if (performance.now() - t0 < 1500) this._fitRaf = requestAnimationFrame(loop); }; loop();
+    const t = document.getElementById('cnt-n'); if (t) t.textContent = this.cntSel;
   }
 
   renderTemplatePhase(mount) {
@@ -659,6 +724,7 @@ class PhotoBoothApp {
   }
 
   shiftFrame(direction) {
+    if (document.querySelector('.template-frame[data-count]')) { const ns = [...document.querySelectorAll('.template-frame[data-count]')].map((c) => +c.dataset.count); this.cntSel = ns[(Math.max(0, ns.indexOf(this.cntSel)) + direction + ns.length) % ns.length]; return this.updateCountGallery(); }
     const keys = this.visibleKeys();
     if (!keys.length) return;
     const current = Math.max(0, keys.indexOf(this.frameUsed));
@@ -743,6 +809,7 @@ class PhotoBoothApp {
       <section class="kiosk-flow-screen review-screen">
         <div class="flow-heading">
           <h1>Hasil foto</h1>
+          <p class="flow-hint">Pilih filter atau stiker, lalu simpan</p>
         </div>
         <div class="review-layout">
           <div class="review-preview-card">
@@ -976,6 +1043,7 @@ class PhotoBoothApp {
       <section class="kiosk-flow-screen share-screen">
         <div class="flow-heading">
           <h1>Simpan fotomu</h1>
+          <p class="flow-hint">Pilih cara menyimpan atau cetak fotomu</p>
         </div>
 
         <div class="share-layout">
@@ -1014,23 +1082,108 @@ class PhotoBoothApp {
             <div id="share-buttons" class="share-buttons">
               <button id="btn-send-wa" class="share-icon-button share-icon-button--primary"
                 aria-label="Kirim ke WhatsApp" title="WhatsApp">
-                <img src="/assets/img/wa.png" alt="" aria-hidden="true" />
+                <img src="/assets/img/wa.png" alt="" aria-hidden="true" /><span class="sib-l">WhatsApp</span>
               </button>
               <button id="btn-qr" class="share-icon-button" aria-label="Tampilkan kode QR" title="QR">
-                <img src="/assets/img/qr.png" alt="" aria-hidden="true" />
+                <img src="/assets/img/qr.png" alt="" aria-hidden="true" /><span class="sib-l">Kode QR</span>
               </button>
               <a href="${dl}" download="${dlName}" class="share-icon-button"
                 aria-label="Unduh foto" title="Unduh">
-                <img src="/assets/img/unduh.png" alt="" aria-hidden="true" />
+                <img src="/assets/img/unduh.png" alt="" aria-hidden="true" /><span class="sib-l">Unduh</span>
               </a>
+              ${this.printButton ? `<button id="btn-print" class="share-icon-button" aria-label="Cetak foto" title="Cetak">
+                <img src="/assets/img/cetak.png" alt="" aria-hidden="true" /><span class="sib-l">Cetak</span>
+              </button>` : ''}
               <button id="btn-kembali" class="share-icon-button" aria-label="Selesai dan kembali ke beranda" title="Beranda">
-                <img src="/assets/img/home.png" alt="" aria-hidden="true" />
+                <img src="/assets/img/home.png" alt="" aria-hidden="true" /><span class="sib-l">Beranda</span>
               </button>
             </div>
           </div>
         </div>
       </section>
     `;
+  }
+
+  toast(msg, ms = 3500) {
+    document.getElementById('pb-toast')?.remove();
+    const t = document.createElement('div'); t.id = 'pb-toast'; t.textContent = msg;
+    t.style.cssText = 'position:fixed;left:50%;bottom:6%;transform:translateX(-50%);max-width:90vw;text-align:center;background:rgba(8,20,45,.94);color:#fff;padding:.9rem 1.6rem;border-radius:1.2rem;font-weight:700;z-index:9999;box-shadow:0 8px 30px #0008';
+    document.body.appendChild(t); if (ms) setTimeout(() => t.remove(), ms);
+  }
+
+  // Cetak berbayar: jumlah lembar -> voucher -> Midtrans Snap -> tunggu server memastikan lunas dan mencetak. Semua harga dihitung ulang di server.
+  payDialog(inf, code) {
+    if (document.getElementById('pay-ov')) return;
+    const rp = (n) => 'Rp ' + Number(n).toLocaleString('id-ID'), ov = document.createElement('div'); ov.id = 'pay-ov'; let qty = 1, vc = '', busy = false;
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(5,12,30,.8);display:flex;align-items:center;justify-content:center;font-family:inherit';
+    const btn = 'border:0;border-radius:1rem;font-weight:800;cursor:pointer;';
+    ov.innerHTML = `<div style="background:linear-gradient(155deg,#12365e,#071a36);color:#f6efdd;border:1px solid rgba(255,255,255,.16);border-radius:1.6rem;padding:1.6rem;width:min(92vw,26rem);box-shadow:0 20px 60px #0009;text-align:center">
+      <div style="font-size:1.3rem;font-weight:800">🖨️ Cetak foto</div>
+      <div style="margin:.8rem 0">${inf.strike > inf.price ? `<s style="opacity:.5">${rp(inf.strike)}</s> ` : ''}<b style="font-size:1.3rem">${rp(inf.price)}</b> / lembar${(inf.tiers || []).length ? `<div style="font-size:.8rem;opacity:.8;margin-top:2px">${inf.tiers.map((t) => 'beli ' + t.min + '+ : ' + rp(t.price) + '/lembar').join(' · ')}</div>` : ''}</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:1rem;margin:.6rem 0"><button id="pq-" style="${btn}width:3rem;height:3rem;font-size:1.6rem;background:rgba(255,255,255,.1);color:#f6efdd">−</button><b id="pq" style="font-size:1.8rem;min-width:2.5rem">1</b><button id="pq+" style="${btn}width:3rem;height:3rem;font-size:1.6rem;background:rgba(255,255,255,.1);color:#f6efdd">+</button></div>
+      <div style="display:flex;gap:.5rem;margin:.8rem 0"><input id="pv" placeholder="Kode voucher" autocomplete="off" style="flex:1;min-width:0;padding:.7rem 1rem;border-radius:1rem;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#f6efdd;text-transform:uppercase"><button id="pvb" style="${btn}padding:0 1rem;background:rgba(255,255,255,.1);color:#f6efdd">Pakai</button></div>
+      <div id="pt" style="font-size:1.1rem;margin:.6rem 0;min-height:3rem"></div>
+      <div style="display:flex;gap:.6rem"><button id="px" style="${btn}flex:1;padding:.9rem;background:rgba(255,255,255,.1);color:#f6efdd">Batal</button><button id="pb" style="${btn}flex:2;padding:.9rem;background:linear-gradient(135deg,#fff3d6,#f2c77c);color:#06203d">Bayar</button></div></div>`;
+    document.body.appendChild(ov);
+    const $ = (i) => ov.querySelector('#' + CSS.escape(i)), close = () => ov.remove();
+    let seq = 0;
+    const quote = async () => {
+      const n = ++seq, j = await (await fetch('/api/pay.php?a=quote', { method: 'POST', body: JSON.stringify({ qty, voucher: vc }) })).json();
+      if (n !== seq) return; // jawaban lama tidak boleh menimpa yang baru
+      if (!j.ok && vc) { vc = ''; this.toast(j.error || 'Voucher tidak berlaku', 3500); return quote(); }
+      $('pq').textContent = qty;
+      $('pt').innerHTML = j.ok ? (j.discount ? `<s style="opacity:.5">${rp(j.subtotal)}</s> · voucher ${j.voucher} −${rp(j.discount)}<br>` : '') + `Total <b style="font-size:1.5rem">${rp(j.total)}</b>` : (j.error || 'Gagal menghitung');
+    };
+    $('pq-').onclick = () => { if (qty > 1) { qty--; quote(); } };
+    $('pq+').onclick = () => { if (qty < inf.maxQty) { qty++; quote(); } };
+    $('pvb').onclick = () => { vc = $('pv').value.trim(); quote(); };
+    $('pv').onkeydown = (e) => { if (e.key === 'Enter') $('pvb').click(); };
+    $('px').onclick = () => { if (!busy) close(); };
+    $('pb').onclick = async () => {
+      if (busy) return; busy = true; $('pb').textContent = 'Memproses…';
+      try {
+        const c = await (await fetch('/api/pay.php?a=create', { method: 'POST', body: JSON.stringify({ code, qty, voucher: vc }) })).json();
+        if (!c.ok) throw new Error(c.error || 'gagal membuat pembayaran');
+        if (c.total > 0) {
+          await new Promise((res, rej) => { if (window.snap) return res(); const sc = document.createElement('script'); sc.src = c.snapUrl; sc.dataset.clientKey = c.clientKey; sc.onload = res; sc.onerror = () => rej(new Error('Midtrans tidak terjangkau')); document.head.appendChild(sc); });
+          const ok = await new Promise((res) => window.snap.pay(c.token, { onSuccess: () => res(true), onPending: () => res(true), onError: () => res(false), onClose: () => res(false) }));
+          if (!ok) { fetch('/api/pay.php?a=cancel', { method: 'POST', body: JSON.stringify({ order: c.order }) }).catch(() => {}); this.toast('Pembayaran dibatalkan', 3000); busy = false; $('pb').textContent = 'Bayar'; return; }
+        }
+        close(); this.toast('Memastikan pembayaran…', 0);
+        let st = c.final || {}; // lunas diputuskan server (cek status Midtrans), bukan klien
+        for (let i = 0; i < 120 && !['printed', 'failed'].includes(st.status); i++) { await new Promise((r) => setTimeout(r, 2000)); st = await (await fetch('/api/pay.php?a=status&order=' + c.order)).json(); }
+        if (st.status !== 'printed') return this.toast(st.status === 'failed' ? 'Pembayaran gagal atau kedaluwarsa' : 'Pembayaran belum terkonfirmasi, hubungi petugas dengan kode ' + c.order, 8000);
+        let msg = 'Printer belum merespons, hubungi petugas. Kode ' + c.order;
+        for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 750)); const q = await (await fetch('/api/print-photo.php?job=' + st.job)).json(); if (q.done) { msg = q.ok ? 'Lunas! Fotomu sedang dicetak 🖨️' : 'Lunas, tapi gagal mencetak: ' + (q.msg || 'cek printer') + '. Hubungi petugas, kode ' + c.order; break; } }
+        this.toast(msg, 8000);
+      } catch (e) { busy = false; if (ov.isConnected) { $('pb').textContent = 'Bayar'; } this.toast(e.message, 5000); }
+    };
+    quote();
+  }
+
+  startPaySweep() { setInterval(() => { if (!document.hidden) fetch('/api/pay.php?a=info').catch(() => {}); }, 30000); } // memicu penyapu antrean cetak di server
+
+  async printPhoto() { // kirim ke printer, lalu tunggu hasil sebenarnya (berhasil / alasan gagal), bukan sekadar "terkirim"
+    const b = document.getElementById('btn-print'), code = this.result?.downloadCode;
+    if (!b || !code || b.disabled || this._printing) return;
+    try { const inf = await (await fetch('/api/pay.php?a=info')).json(); if (inf.enabled) return this.payDialog(inf, code); } catch { /* info gagal: cetak gratis tidak dibuka bila berbayar; server tetap menolak (402) */ }
+    this._printing = true; b.disabled = true; b.style.opacity = '.5';
+    this.toast('Mengirim ke printer… 🖨️', 0);
+    let msg = 'Printer belum siap, hubungi petugas';
+    try {
+      const r = await fetch('/api/print-photo.php', { method: 'POST', body: JSON.stringify({ code }) }), j = await r.json();
+      if (r.status === 429) msg = 'Sedang dicetak, tunggu sebentar ya';
+      else if (r.ok && j.job) {
+        msg = 'Printer belum merespons, hubungi petugas';
+        for (let i = 0; i < 40; i++) {
+          await new Promise((res) => setTimeout(res, 750));
+          const q = await (await fetch('/api/print-photo.php?job=' + j.job)).json();
+          if (q.done) { msg = q.ok ? 'Fotomu sedang dicetak, tunggu di printer ya 🖨️' : 'Belum bisa mencetak: ' + (q.msg || 'cek printer') + '. Hubungi petugas.'; break; }
+        }
+      }
+    } catch { /* pesan bawaan */ }
+    this.toast(msg, 6000); this._printing = false;
+    setTimeout(() => { b.disabled = false; b.style.opacity = ''; }, 20000);
   }
 
   async showWhatsAppForm() {
@@ -1262,4 +1415,5 @@ class PhotoBoothApp {
 document.addEventListener("DOMContentLoaded", () => {
   window.pbApp = new PhotoBoothApp();
   window.pbApp.init();
+  window.pbApp.startPaySweep();
 });

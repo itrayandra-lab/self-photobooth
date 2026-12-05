@@ -8,13 +8,13 @@
   const S = { t: null, seq: 0, paired: false, last: '', lastAt: 0, screen: '', busy: false };
   const screenName = () => $('#btn-welcome-start') ? 'welcome' : $('[data-count]') ? 'count' : $('#template-frame-list') ? 'frames'
     : $('#btn-start') ? 'camera' : $('#btn-simpan') ? 'editor' : $('#btn-send-wa') ? 'share' : $('#btn-kembali') ? 'success' : 'other';
-  const PRIMARY = { welcome: '#btn-welcome-start', frames: '#btn-next-template', camera: '#btn-start', editor: '#btn-simpan', share: '#btn-kembali', success: '#btn-kembali' };
+  const PRIMARY = { welcome: '#btn-welcome-start', count: '#btn-pick-count', frames: '#btn-next-template', camera: '#btn-start', editor: '#btn-simpan', share: '#btn-kembali', success: '#btn-kembali' };
   const call = async (a, body) => {
     const q = `${API}?a=${a}` + (S.t ? `&t=${S.t}` : '') + (a === 'poll' ? `&after=${S.seq}` : '');
     const r = await fetch(q, body ? { method: 'POST', body: JSON.stringify(body) } : {}); return r.json();
   };
   let LAN = ''; // alamat yang bisa dijangkau HP: IP WiFi bila kios dibuka lewat localhost
-  const lanBase = () => { const b = window.pbApp?.publicBaseUrl || location.origin; return /\/\/(localhost|127\.0\.0\.1)/.test(b) && LAN ? 'http://' + LAN + ':' + location.port : b; };
+  const lanBase = () => { if (!/^(localhost|127.0.0.1)$/.test(location.hostname)) return location.origin; /* dibuka lewat domain/tunnel: HP pakai alamat yang sama */ const b = window.pbApp?.publicBaseUrl || location.origin; return /\/\/(localhost|127\.0\.0\.1)/.test(b) && LAN ? 'http://' + LAN + ':' + location.port : b; };
   const lanUrl = (u) => LAN ? u.replace(/\/\/(localhost|127\.0\.0\.1)(?=[:/])/, '//' + LAN) : u;
   const photoUrl = () => {
     const r = window.pbApp?.result; if (!r) return '';
@@ -31,18 +31,23 @@
   function ui() { // kartu QR di layar awal; chip kecil "terhubung" di layar lain
     let box = $('#rm-box');
     if (!box) { document.body.insertAdjacentHTML('beforeend', '<div id="rm-box" aria-live="polite"></div>'); box = $('#rm-box'); }
-    const url = (lanBase()) + '/remote.html?t=' + S.t;
+    const url = (lanBase()) + '/remote.html?' + (KC ? 'k=' + KC : 't=' + S.t);
     const key = S.screen + S.paired + S.t; if (box.dataset.k === key) return; box.dataset.k = key;
     if (S.paired) box.innerHTML = '<div class="rm-chip">📱 HP terhubung</div>';
-    else if (S.screen === 'welcome' && S.t) box.innerHTML = `<div class="rm-card"><b>Self photo</b><span>Scan QR,<br>selfie-mu langsung<br>terkirim</span><img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=0&data=${encodeURIComponent(url)}"></div>`;
+    else if (S.screen === 'welcome' && S.t) box.innerHTML = `<div class="rm-card"><b>Self photo</b><span>Scan QR, foto<br>dari HP-mu, hasil<br>ke WhatsApp</span><img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=0&data=${encodeURIComponent(url)}"></div>`;
     else box.innerHTML = '';
   }
   fetch(API + '?a=ip').then(r => r.json()).then(r => { LAN = r.ip || ''; }).catch(() => {});
-  async function fresh() { try { if (S.t) call('end').catch(() => {}); const r = await call('new', {}); S.t = r.t; S.seq = 0; S.paired = false; S.last = ''; } catch { S.t = null; } }
+  // sidik jari browser (canvas + WebGL + layar + zona waktu + bahasa + CPU) -> kode kios unik, dipakai di QR; tersimpan di database
+  const h53 = (str, sd) => { let a = 0xdeadbeef ^ sd, b = 0x41c6ce57 ^ sd; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return ((b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0')); };
+  const fingerprint = () => { const p = []; try { const c = document.createElement('canvas'); c.width = 240; c.height = 60; const g = c.getContext('2d'); g.textBaseline = 'top'; g.font = '16px Arial'; g.fillStyle = '#f60'; g.fillRect(10, 10, 100, 30); g.fillStyle = '#069'; g.fillText('PhotoBooth fp 📸 2026', 4, 20); p.push(c.toDataURL()); const gl = document.createElement('canvas').getContext('webgl'), x = gl && gl.getExtension('WEBGL_debug_renderer_info'); if (x) p.push(gl.getParameter(x.UNMASKED_VENDOR_WEBGL), gl.getParameter(x.UNMASKED_RENDERER_WEBGL)); } catch {} const n = navigator; p.push(n.userAgent, n.language, (n.languages || []).join(), n.platform, n.hardwareConcurrency, n.deviceMemory, Intl.DateTimeFormat().resolvedOptions().timeZone, new Date().getTimezoneOffset(), n.maxTouchPoints); const s = p.join('|'); return h53(s, 1) + h53(s, 2) + h53(s, 3) + h53(s, 4); };
+  let KC = ''; const KP = fetch(API + '?a=reg', { method: 'POST', body: JSON.stringify({ fp: fingerprint() }) }).then(r => r.json()).then(r => { KC = r.code || ''; window.PB_KIOSK = { code: KC, theme: r.theme || '' }; window.dispatchEvent(new Event('pb-kiosk')); }).catch(() => {});
+  async function fresh() { try { await KP; if (S.t) call('end').catch(() => {}); const r = await call('new', { k: KC }); S.t = r.t; S.seq = 0; S.paired = false; S.last = ''; } catch { S.t = null; } }
   function run(c) {
     const app = window.pbApp, sc = screenName();
     if (c === 'next') app?.shiftFrame(1); else if (c === 'prev') app?.shiftFrame(-1);
     else if (c === 'ok') { const e = $(PRIMARY[sc] || 'x-none'); if (e && !e.disabled) e.click(); }
+    else if (c === 'print') $('#btn-print')?.click();
     else if (c === 'back') ($('[data-kiosk-back],#btn-back-to-camera,#btn-close-wa-form,#btn-close-qr') || {}).click?.();
     else if (c.startsWith('count:')) $(`[data-count="${c.slice(6)}"]`)?.click();
     app?.touchIdle?.();
@@ -51,6 +56,7 @@
     if (S.busy) return; S.busy = true;
     try {
       const sc = screenName();
+      if (sc === 'welcome' && Date.now() - (S.verAt || 0) > 15000) { S.verAt = Date.now(); try { const v = (await (await fetch(API + '?a=ver', { cache: 'no-store' })).json()).v; if (S.ver && v !== S.ver) return location.reload(); S.ver = v; } catch {} }
       if (sc === 'welcome' && S.screen && S.screen !== 'welcome') await fresh(); // kembali ke awal = sesi baru
       S.screen = sc; if (!S.t) await fresh(); if (!S.t) return;
       const counts = [...document.querySelectorAll('[data-count]')].map((e) => +e.dataset.count);

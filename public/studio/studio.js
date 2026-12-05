@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 const WEB = location.pathname.startsWith('/studio'); // dibuka dari photobooth-php: simpan langsung jadi frame kios
 window.WIN_OVR = null; // jendela foto bebas (pecahan), diisi editor
+const QS = new URLSearchParams(location.search), EDIT = WEB ? (QS.get('edit') || '') : '', EMBED = WEB && QS.has('embed'); // ?edit=<kunci frame>: buka frame kios untuk diedit; ?embed=1: tampil sebagai popup di admin
+if (EMBED) document.body.classList.add('embed');
 let ILL = {}, cur = null;
 window.FRAME = { img: null, layout: 'tiga', ink: '#ffffff' };
 const today = () => new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -13,7 +15,11 @@ function fieldsFrom(ev, br) { // isi otomatis semua kolom teks dari acara + mere
   const set = (id, t) => { $(id).value = sub(t, v).replace(/^ · /, '').replace(/^· /, ''); };
   set('f-mast', br !== 'none' ? B.mast : E.mast); set('f-head', E.head); set('f-sub', E.sub); E.caps.forEach((c, i) => set('f-cap' + i, c));
   set('f-motto', br !== 'none' ? B.motto : E.motto); set('f-footer', br !== 'none' ? (B.footer + ' · ' + sub(E.footer, v).replace(/^.* · /, '')) : sub(E.footer, v).replace(/^ · /, ''));
-  set('f-art', E.art.map(a => sub(a, v)).join('\n\n')); if (br !== 'none') $('f-place').value = B.place;
+  set('f-art', E.art.map(a => sub(a, v)).join('\n\n')); if (br !== 'none') $('f-place').value = B.place; syncNameRow();
+}
+function syncNameRow() { // Nama/Umur hanya relevan bagi acara yang teksnya memakai {nama}/{umur}; selain itu disembunyikan supaya tidak menyesatkan
+  const raw = JSON.stringify(EVENTS[$('s-event').value] || {}) + JSON.stringify(BRANDS[$('s-brand').value] || {}), n = raw.includes('{nama}'), u = raw.includes('{umur}');
+  $('f-nama').parentElement.parentElement.style.display = n || u ? '' : 'none'; $('f-nama').parentElement.style.display = n ? '' : 'none'; $('f-umur').parentElement.style.display = u ? '' : 'none';
 }
 function readD() {
   const ev = $('s-event').value, br = $('s-brand').value, B = BRANDS[br], E = EVENTS[ev], g = id => $(id).value.trim();
@@ -37,12 +43,16 @@ async function preview() {
 const b64 = blob => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(blob); });
 const toBlob = cv => new Promise(r => cv.toBlob(r, 'image/png'));
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-async function saveWeb(t) { // kirim ke photobooth: kunci = gaya__merek__acara[__rasio] (dibaca galeri admin)
+const FIELDS = ['f-nama', 'f-umur', 'f-date', 'f-place', 'f-ed', 'f-mast', 'f-head', 'f-sub', 'f-cap0', 'f-cap1', 'f-cap2', 'f-motto', 'f-footer', 'f-art'];
+function designNow() { const f = {}; FIELDS.forEach(id => f[id] = $(id).value); return { fmt: $('s-format').value, count: +$('s-count').value, style: $('s-style').value, event: $('s-event').value, brand: $('s-brand').value, f, win: WIN_OVR }; }
+async function saveWeb(t, forceKey) { // kirim ke photobooth: kunci = gaya__merek__acara[__rasio] (dibaca galeri admin)
   const br = $('s-brand').value, fx = { kiosa5: 'a4a5', kiosstrip: 'strip', kios4x6: '4x6' }[t.meta.fmt] || '', ev = $('s-event').value;
   const nf = window.WANT_COUNT && window.WANT_COUNT !== 3 ? '-' + WANT_COUNT + 'foto' : '', key = [slug(STYLES[t.meta.style].label), br === 'none' ? 'umum' : slug(BRANDS[br].label), slug(EVENTS[ev].label) + nf + (WIN_OVR ? '-edit' : '')].join('__') + (fx ? '__' + fx : '');
-  const fd = new FormData(); fd.append('frame', await toBlob(t.canvas), key + '.png'); fd.append('name', key); fd.append('n', t.wins.length);
+  const useKey = forceKey || key, fd = new FormData(); fd.append('frame', await toBlob(t.canvas), useKey + '.png'); fd.append('name', useKey); fd.append('n', t.wins.length);
+  fd.append('design', JSON.stringify(designNow())); fd.append('ms', STYLES[t.meta.style].label); fd.append('mb', br === 'none' ? 'Umum' : BRANDS[br].label); fd.append('me', EVENTS[ev].label);
   const r = await fetch('/api/upload-frame.php', { method: 'POST', body: fd }), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status);
-  return { name: key, zip: 'tayang di kios (galeri frame admin)' };
+  if (EMBED) parent.postMessage({ type: 'studio-saved', key: useKey }, location.origin);
+  return { name: useKey, zip: 'tayang di kios (galeri frame admin)' };
 }
 // ---- editor jendela foto: seret = pindah, sudut kanan-bawah = ubah ukuran (hanya frame satu sel) ----
 function overlay() {
@@ -64,13 +74,13 @@ function overlay() {
     };
   });
 }
-async function saveT(t) {
-  if (WEB) return saveWeb(t);
+async function saveT(t, forceKey) {
+  if (WEB) return saveWeb(t, forceKey);
   const name = t.xml.match(/Template Name="([^"]+)"/)[1].replace(/&amp;/g, '&');
   const files = { [name + ' Frame.png']: await b64(await toBlob(t.canvas)), 'preview.png': await b64(await toBlob(previewCanvas(t, 900))), 'template.xml': btoa(unescape(encodeURIComponent(t.xml))) };
   const r = await fetch('/api/save', { method: 'POST', body: JSON.stringify({ name, files }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); return { name, zip: j.zip };
 }
-async function saveOne() { if (!cur) await preview(); try { const r = await saveT(cur.t); log(`✔ ${r.name} → ${r.zip}`); lib(); } catch (e) { log('✘ ' + e.message); } }
+async function saveOne(asNew) { if (!cur) await preview(); try { const r = await saveT(cur.t, EDIT && !asNew ? EDIT : ''); log(`✔ ${r.name} → ${r.zip}`); lib(); } catch (e) { log('✘ ' + e.message); } }
 const checked = n => [...document.querySelectorAll(`input[name=${n}]:checked`)].map(e => e.value);
 function updCount() { $('count').textContent = checked('bf').length * checked('bs').length * checked('be').length * checked('bc').length + ' template'; }
 async function saveBatch() {
@@ -95,5 +105,24 @@ const log = t => { const l = $('log'); l.textContent = t + '\n' + l.textContent;
   ['f-nama', 'f-umur'].forEach(id => $(id).onchange = () => { fieldsFrom($('s-event').value, $('s-brand').value); preview(); });
   ['s-format', 's-style', 's-count'].forEach(id => $(id).onchange = () => { WIN_OVR = null; window.WANT_COUNT = +$('s-count').value; preview(); }); document.querySelectorAll('.txt').forEach(e => e.onchange = preview);
   document.querySelectorAll('input[type=checkbox]').forEach(e => e.onchange = updCount); updCount();
-  if (!WEB) lib(); $('ed-on').onchange = overlay; $('ed-reset').onclick = () => { WIN_OVR = null; preview(); }; $('b-prev').onclick = preview; $('b-save').onclick = saveOne; $('b-batch').onclick = saveBatch; await document.fonts.ready; preview();
+  if (!WEB) lib(); $('ed-on').onchange = overlay; $('ed-reset').onclick = () => { WIN_OVR = null; preview(); }; $('b-prev').onclick = preview; $('b-save').onclick = () => saveOne(false); $('b-savenew').onclick = () => saveOne(true); $('b-batch').onclick = saveBatch; await document.fonts.ready;
+  if (EDIT) await loadEdit();
+  preview();
 })();
+async function loadEdit() { // isi studio dari desain tersimpan; frame lama tanpa desain: tebak dari kunci (gaya__merek__acara[__rasio]) dan isi teks bawaan
+  $('b-save').textContent = 'Simpan perubahan'; $('b-savenew').style.display = '';
+  const by = (obj, sl, f) => Object.keys(obj).find(k => slug(f(obj[k])) === sl);
+  let d = null; try { d = (await (await fetch('/api/frame-edit.php?frame_key=' + encodeURIComponent(EDIT))).json()).design; } catch {}
+  if (!d) {
+    const P = EDIT.split('__'), ev = (P[2] || '').replace(/-(\d)foto$/, '').replace(/-edit$/, ''), n = (P[2] || '').match(/-(\d)foto/);
+    d = { fmt: { a4a5: 'kiosa5', strip: 'kiosstrip', '4x6': 'kios4x6' }[P[3]] || 'kios', count: n ? +n[1] : 3, style: by(STYLES, P[0], v => v.label), event: by(EVENTS, ev, v => v.label), brand: P[1] === 'umum' ? 'none' : by(BRANDS, P[1], v => v.label) };
+    $('status').textContent = 'frame ini dibuat sebelum desain disimpan: teks diisi bawaan acara, ubah sesukamu lalu Simpan perubahan';
+  }
+  if (d.fmt && $('s-format').querySelector('option[value=' + d.fmt + ']')) $('s-format').value = d.fmt;
+  $('s-count').value = d.count || 3; window.WANT_COUNT = +$('s-count').value;
+  if (d.style && STYLES[d.style]) $('s-style').value = d.style;
+  if (d.brand && BRANDS[d.brand]) $('s-brand').value = d.brand;
+  if (d.event && EVENTS[d.event]) $('s-event').value = d.event;
+  if (d.f) FIELDS.forEach(id => { if (d.f[id] != null) $(id).value = d.f[id]; }); else fieldsFrom($('s-event').value, $('s-brand').value);
+  syncNameRow(); WIN_OVR = d.win || null; if (WIN_OVR) $('ed-on').checked = true;
+}
