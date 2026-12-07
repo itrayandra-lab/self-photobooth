@@ -332,6 +332,18 @@ class WahaClient {
         ];
     }
 
+    /** Baris ajakan cetak (cetak.html) untuk foto ini; kosong bila cetak berbayar mati atau foto tak ditemukan. */
+    private static function printLine(string $imageUrl): string {
+        try {
+            require_once __DIR__ . '/pay.php';
+            if (empty(pay_config()['enabled'])) return '';
+            $st = Database::getInstance()->prepare('SELECT download_code FROM photos WHERE image_url LIKE ? LIMIT 1');
+            $like = '%' . basename($imageUrl); $st->bind_param('s', $like); $st->execute();
+            $r = $st->get_result()->fetch_assoc(); $st->close();
+            return !empty($r['download_code']) ? "\n\n🖨️ Mau dicetak? Bayar & cetak di booth:\n" . publicBaseUrl() . '/cetak.html?code=' . $r['download_code'] : '';
+        } catch (Throwable $e) { return ''; }
+    }
+
     /**
      * Send download link to user
      * @deprecated Use sendPhotoWithMessage which includes the photo
@@ -351,7 +363,7 @@ class WahaClient {
              . "Makasih udah foto di {$siteName}! 🎉\n\n"
              . "⬇️ Download foto strip kamu:\n"
              . "{$downloadUrl}\n\n"
-             . "📸 Ambil foto juga di booth kami!{$handlesLine}\n\n"
+             . "📸 Ambil foto juga di booth kami!{$handlesLine}" . self::printLine($imageUrl) . "\n\n"
              . "© " . date('Y') . " {$siteName}";
 
          return self::sendText($chatId, $text);
@@ -368,7 +380,7 @@ class WahaClient {
          $greeting = $name ? "Halo {$name}! 👋" : "Halo! 👋";
          $caption = "{$greeting}\n\n"
              . "Ini dia foto strip kamu dari {$siteName}! 🎉\n\n"
-             . "📸 Ambil foto juga di booth kami!{$handlesLine}\n\n"
+             . "📸 Ambil foto juga di booth kami!{$handlesLine}" . self::printLine($imageUrl) . "\n\n"
              . "© " . date('Y') . " {$siteName}";
 
         // Try to send the photo as media first

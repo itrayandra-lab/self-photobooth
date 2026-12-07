@@ -87,6 +87,7 @@ if ($photo) {
         </a>
       </div>
 
+      <a href="/cetak.html?code=<?= urlencode($code) ?>" class="block text-sm font-semibold text-blue-600">🖨️ Cetak foto ini di booth</a>
       <a href="/" class="text-xs text-gray-400 block">Ambil Foto Baru</a>
 
     </div>

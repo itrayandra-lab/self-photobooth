@@ -199,7 +199,7 @@ class PhotoBoothApp {
       }
       // Share phase buttons
       if (e.target.id === "btn-send-wa" || e.target.closest("#btn-send-wa")) {
-        this.showWhatsAppForm();
+        this.showWaAuto();
       }
       if (e.target.id === "btn-close-wa-form" || e.target.closest("#btn-close-wa-form")) {
         this.hideWhatsAppForm();
@@ -1184,6 +1184,18 @@ class PhotoBoothApp {
     } catch { /* pesan bawaan */ }
     this.toast(msg, 6000); this._printing = false;
     setTimeout(() => { b.disabled = false; b.style.opacity = ''; }, 20000);
+  }
+
+  // WhatsApp otomatis: QR membuka chat ke nomor booth dengan kode foto; tamu tekan Kirim, foto dibalas otomatis (webhook). Tanpa ketik nomor. Tanpa nomor booth/kode: form ketik nomor.
+  async showWaAuto() {
+    const qr = document.getElementById('qr-preview'), code = this.result?.downloadCode; let n = '';
+    try { n = (await (await fetch('/api/remote.php?a=wa', { signal: AbortSignal.timeout(4000) })).json()).n || ''; } catch {}
+    if (!qr || !n || !code) return this.showWhatsAppForm();
+    const link = 'https://wa.me/' + n + '?text=' + encodeURIComponent(['Halo! 👋', '(kode foto: ' + code + ')', 'Tekan KIRIM ya, momen fotomu langsung dikirim ke chat ini. 📸'].join('\n'));
+    const form = document.getElementById('wa-form'); if (form) form.style.display = 'none';
+    qr.style.display = 'block';
+    qr.innerHTML = '<div class="subpanel-heading"><div><span class="flow-kicker">WHATSAPP</span><h2>Scan, lalu tekan Kirim</h2></div><button id="btn-close-qr" class="icon-close-button" aria-label="Tutup">×</button></div><div class="qr-code-shell"><img width="240" height="240" src="https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=' + encodeURIComponent(link) + '" alt="QR WhatsApp"></div><p class="qr-help">Fotomu langsung masuk ke WhatsApp-mu, tanpa ketik nomor.</p><button id="btn-wa-manual" class="kiosk-button kiosk-button--wide" type="button">Ketik nomor saja <span>→</span></button>';
+    document.getElementById('btn-wa-manual').onclick = () => this.showWhatsAppForm();
   }
 
   async showWhatsAppForm() {

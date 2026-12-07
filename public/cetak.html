@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071a35"><title>Cetak foto</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100dvh;background:#071a35;color:#fff;font:600 17px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:20px 16px max(20px,env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:4px 0 12px}img{max-width:min(70vw,300px);max-height:48dvh;border-radius:14px;background:#0e2748;object-fit:contain}
+button{appearance:none;border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:18px;font:700 19px system-ui;color:#fff;background:rgba(255,255,255,.1);width:100%;max-width:420px;display:block}
+.main{background:linear-gradient(135deg,#f6d9a0,#e0b062);color:#2a1a00;border:0;font-size:22px;padding:20px;margin-top:16px}
+.row{display:flex;gap:10px}.row>*{flex:1}.sub2{opacity:.7;font-size:13px;font-weight:500;text-align:center;max-width:420px}
+input{width:100%;padding:16px;border-radius:16px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:600 20px system-ui;outline:0}
+#ps>div{margin:auto 0 0}
+</style></head><body>
+<h1>🖨️ Cetak foto</h1><div id="v"><p>Memuat…</p></div>
+<script src="/assets/js/paysheet.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+(async()=>{
+ const code=new URLSearchParams(location.search).get('code')||'',v=$('#v');
+ const j=await fetch('/api/pay.php?a=photo&code='+encodeURIComponent(code)).then(r=>r.json()).catch(()=>({}));
+ if(!j.ok){v.innerHTML='<p>Foto tidak ditemukan. Buka lagi link dari WhatsApp ya.</p>';return}
+ const inf=await J('/api/pay.php?a=info').catch(()=>({}));
+ if(!inf.enabled){v.innerHTML='<p>Cetak foto belum dibuka. Tanya petugas booth ya.</p>';return}
+ v.style.textAlign='center';
+ v.innerHTML='<img src="'+j.img+'" alt="Fotomu"><button class="main" id="go">Cetak foto ini</button><p class="sub2">Dicetak di printer booth, ambil hasilnya di lokasi. Simpan kode pesanan yang muncul setelah bayar.</p>';
+ $('#go').onclick=()=>paySheet(inf,code);
+})();
+</script></body></html>

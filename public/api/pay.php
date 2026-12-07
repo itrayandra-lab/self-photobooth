@@ -15,6 +15,10 @@ $a = $_GET['a'] ?? ''; $in = json_decode(file_get_contents('php://input') ?: '[]
 function out($d, int $c = 200) { http_response_code($c); echo json_encode($d); exit; }
 
 if ($a === 'info') { pay_sweep(); out(['ok' => true] + pay_config()); }
+if ($a === 'photo') { // publik: gambar foto dari kode (untuk halaman cetak.html)
+    $c = preg_replace('/[^\w-]/', '', (string)($_GET['code'] ?? '')); $st = pay_db()->prepare('SELECT image_url FROM photos WHERE download_code = ? LIMIT 1'); $st->bind_param('s', $c); $st->execute(); $r = $st->get_result()->fetch_assoc();
+    $r ? out(['ok' => true, 'img' => str_starts_with((string)$r['image_url'], '/') ? $r['image_url'] : '/uploads/' . basename((string)$r['image_url'])]) : out(['ok' => false, 'error' => 'foto tidak ada'], 404);
+}
 if ($a === 'quote') { [$ok, $r] = pay_quote((int)($in['qty'] ?? 0), (string)($in['voucher'] ?? '')); $ok ? out(['ok' => true] + $r) : out(['ok' => false, 'error' => $r], 400); }
 if ($a === 'create') {
     $code = (string)($in['code'] ?? ''); if (!preg_match('/^[\w-]{4,50}$/', $code)) out(['ok' => false, 'error' => 'kode foto tidak valid'], 400);
