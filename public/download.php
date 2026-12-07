@@ -9,6 +9,7 @@ require_once __DIR__ . '/../lib/config.php';
 require_once __DIR__ . '/../lib/db.php';
 require_once __DIR__ . '/../lib/store.php';
 require_once __DIR__ . '/../lib/favicon.php';
+require_once __DIR__ . '/../lib/print.php';
 
 $code = $_GET['code'] ?? '';
 $photo = null;
@@ -87,7 +88,9 @@ if ($photo) {
         </a>
       </div>
 
+      <?php if (!empty(print_settings()['wa_print_link'])): ?>
       <a href="/cetak.html?code=<?= urlencode($code) ?>" class="block text-sm font-semibold text-blue-600">🖨️ Cetak foto ini di booth</a>
+      <?php endif; ?>
       <a href="/" class="text-xs text-gray-400 block">Ambil Foto Baru</a>
 
     </div>

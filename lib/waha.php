@@ -336,10 +336,11 @@ class WahaClient {
     private static function printLine(string $imageUrl): string {
         try {
             require_once __DIR__ . '/pay.php';
-            if (empty(pay_config()['enabled'])) return '';
+            if (empty(pay_config()['enabled']) || empty(print_settings()['wa_print_link'])) return ''; // cetak jarak jauh ditunda: link tidak dikirim
             $st = Database::getInstance()->prepare('SELECT download_code FROM photos WHERE image_url LIKE ? LIMIT 1');
             $like = '%' . basename($imageUrl); $st->bind_param('s', $like); $st->execute();
             $r = $st->get_result()->fetch_assoc(); $st->close();
+            if (preg_match('#^https?://(localhost|127\.|0\.0\.0\.0|\[::1\])#i', publicBaseUrl())) return ''; // link localhost tak bisa dibuka dari HP
             return !empty($r['download_code']) ? "\n\n🖨️ Mau dicetak? Bayar & cetak di booth:\n" . publicBaseUrl() . '/cetak.html?code=' . $r['download_code'] : '';
         } catch (Throwable $e) { return ''; }
     }
