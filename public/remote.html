@@ -35,13 +35,13 @@ function view(s){const sc=s.screen;
   const img=s.prev?`<div class="pv" id="pv"><img src="${s.prev}" alt="Fotomu" draggable="false"></div><p class="sub2">Cubit untuk zoom · ketuk dua kali untuk memperbesar</p>`:'<p>Menyiapkan foto…</p>';
   const wa=WA&&s.code?`<a class="btn wa" href="https://wa.me/${WA}?text=${encodeURIComponent('Halo! 👋\n(kode foto: '+s.code+')\nTekan KIRIM ya, momen fotomu langsung dikirim ke chat ini. 📸')}">Kirim foto ke WhatsApp</a><p class="sub2">Tekan KIRIM di WhatsApp, fotomu langsung masuk.</p>`
    :sent?'<p class="ok">✓ Foto dikirim ke WhatsApp kamu</p>':`<input id="wa" type="tel" inputmode="numeric" placeholder="Nomor WhatsApp, mis. 0812…" autocomplete="tel">${err?`<p class="err">${err}</p>`:''}<button class="wa" id="sw">${busy?'Mengirim…':'Kirim foto ke WhatsApp'}</button>`;
-  const pr=sc==='share'||sc==='success'?`<button class="main" id="pb" style="font-size:19px;padding:16px">🖨️ Cetak foto</button>`:'';
+  const pr=sc==='share'||sc==='success'?`<button class="main" id="pb" disabled style="font-size:19px;padding:16px;opacity:.4;filter:grayscale(1);cursor:not-allowed">🖨️ Cetak foto</button>`:'';
   return['Fotomu sudah siap!','',img+wa+pr]}
  return['Lihat layar kios','',''];}
 function draw(){const key=JSON.stringify(S)+sent+busy+err;if(key===k)return;
- const keep=$('#wa')?.value||'',foc=document.activeElement?.id==='wa';k=key;const[h,sub,x]=view(S);$('#hint').textContent=h;$('#sub').textContent=sub;$('#m').innerHTML=x+(MY&&!['share','success'].includes(S.screen)?'<button class="main" id="pb" style="font-size:19px;padding:16px">🖨️ Cetak foto saya</button>':'');
+ const keep=$('#wa')?.value||'',foc=document.activeElement?.id==='wa';k=key;const[h,sub,x]=view(S);$('#hint').textContent=h;$('#sub').textContent=sub;$('#m').innerHTML=x+(MY&&!['share','success'].includes(S.screen)?'<button class="main" id="pb" disabled style="font-size:19px;padding:16px;opacity:.4;filter:grayscale(1);cursor:not-allowed">🖨️ Cetak foto saya</button>':'');
  document.querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>send(e.dataset.c));
- const w=$('#wa');if(w){w.value=keep;if(foc)w.focus();w.oninput=()=>{err=''}}zoom();const pb=$('#pb');if(pb)pb.onclick=printFlow;const sw=$('#sw');if(sw)sw.onclick=sendWA}
+ const w=$('#wa');if(w){w.value=keep;if(foc)w.focus();w.oninput=()=>{err=''}}zoom();const pb=$('#pb');if(pb&&!pb.disabled)pb.onclick=printFlow;const sw=$('#sw');if(sw)sw.onclick=sendWA}
 function zoom(){const v=$('#pv');if(!v)return;const im=v.firstElementChild;let sc=1,x=0,y=0,P=new Map(),d0=0,sc0=1,last=0;
  const fit=()=>{const w=v.clientWidth,h=v.clientHeight;x=Math.min(0,Math.max(w-w*sc,x));y=Math.min(0,Math.max(h-h*sc,y));im.style.transform='translate('+x+'px,'+y+'px) scale('+sc+')'};
  const at=(cx,cy,ns)=>{const r=v.getBoundingClientRect(),px=cx-r.left,py=cy-r.top;x=px-(px-x)*ns/sc;y=py-(py-y)*ns/sc;sc=ns;fit()};
