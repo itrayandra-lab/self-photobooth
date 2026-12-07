@@ -345,6 +345,12 @@ class ImageProcessor {
 
         $relativePath = $framePathMap[$frameKey] ?? ($frameKey . '.png');
         $framePath = FRAMES_DIR . '/' . $relativePath;
+        if (!file_exists($framePath)) { // frame kini disimpan WebP (lebih ringan); cari webp/jpg dengan nama sama
+            foreach (['webp', 'jpg'] as $e) {
+                $alt = FRAMES_DIR . '/' . pathinfo($relativePath, PATHINFO_FILENAME) . '.' . $e;
+                if (file_exists($alt)) { $framePath = $alt; break; }
+            }
+        }
 
         if (!file_exists($framePath)) {
             return self::generateDefaultStrip($photoData64);

@@ -33,3 +33,6 @@ data/print-jobs/
 data/print-sweep.txt
 data/print.log
 data/frame-designs/
+
+# Cadangan PNG frame (asli, sebelum jadi WebP)
+_backup-frames-png/

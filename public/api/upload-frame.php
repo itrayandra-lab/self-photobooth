@@ -50,9 +50,8 @@ try {
         exit;
     }
 
-    // Determine extension
-    $ext = 'png';
-    if ($mime === 'image/webp') $ext = 'webp';
+    // Semua frame disimpan sebagai WebP (alfa tetap, jauh lebih ringan dari PNG)
+    $ext = 'webp';
 
     $uploadedFrame = ImageProcessor::fromFile($file['tmp_name']);
     if (!$uploadedFrame) {
@@ -98,6 +97,11 @@ try {
         foreach ($junk as $j) { @unlink($j); }
     }
 
+    foreach (['png', 'jpg'] as $e) { // sisa format lama dengan nama sama: ke old/ agar tidak bentrok dengan webp
+        $lg = $framesDir . '/' . $name . '.' . $e;
+        if (is_file($lg)) @rename($lg, $oldDir . '/' . $name . '_' . time() . '.' . $e);
+    }
+
     $dest = $framesDir . '/' . $filename;
     if (file_exists($dest)) {
         // Move current frame to old/ before overwriting
@@ -108,9 +112,11 @@ try {
         @rename($dest, $oldDir . '/' . $backupName);
     }
 
-    if (!move_uploaded_file($file['tmp_name'], $dest)) {
-        throw new Exception('Failed to move uploaded file');
-    }
+    $src = ImageProcessor::fromFile($file['tmp_name']);
+    if (!$src) throw new Exception('File frame tidak dapat dibaca');
+    imagepalettetotruecolor($src); imagealphablending($src, false); imagesavealpha($src, true);
+    $okW = imagewebp($src, $dest, 88); imagedestroy($src);
+    if (!$okW || !is_file($dest) || filesize($dest) < 100) { @unlink($dest); throw new Exception('Gagal menyimpan frame WebP'); }
 
     chmod($dest, 0644);
 
