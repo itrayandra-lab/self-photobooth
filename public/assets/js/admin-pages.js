@@ -54,6 +54,7 @@
       </div>
       <div class="ap-card"><h3>🗂️ Galeri Frame (<span id="fg-count">${keys.length}</span>)</h3>
         <p class="ap-sub">Atur frame yang tayang di kios, ubah nama/gaya/merek/acara lewat <b>Edit</b>, hapus, atau kelola banyak sekaligus dengan kotak pilih. Kios menampilkan maks angka di kanan atas per jumlah foto.</p>
+        <div id="fg-matrix"></div>
         <div class="ap-tabs">${tab('all', 'Semua', cnt.all)}${tab('on', 'Tayang', cnt.on)}${tab('off', 'Tersembunyi', cnt.all - cnt.on)}</div>
         <div class="ap-bar"><input id="fq-q" class="ap-in" placeholder="cari nama, gaya, merek…" value="${E(f.q)}" style="min-width:200px">
           ${sel('fq-foto', 'foto', 'Jumlah foto')}${sel('fq-size', 'size', 'Rasio')}${sel('fq-style', 'style', 'Gaya')}${sel('fq-brand', 'brand', 'Merek')}${sel('fq-event', 'event', 'Acara')}
@@ -72,11 +73,30 @@
 
   P.afterFramesRender = function () { this.refreshGallery(); };
 
+  // Ringkasan: untuk tiap jumlah foto, berapa frame yang tayang dan berapa yang benar-benar tampil di kios (batas per jumlah foto).
+  // Aturan kios (main.js keysFor): frame dikelompokkan per jumlah foto, diambil maks N pertama; frame bawaan selalu ikut.
+  P.fgMatrix = function () {
+    const box = document.getElementById('fg-matrix'); if (!box) return;
+    const s = this.tabData.settings, en = this.enabledSet(), act = s.active_frame, mx = parseInt((document.getElementById('fq-max') || {}).value, 10) || Math.min(9, Math.max(3, parseInt(s.max_slides, 10) || 6));
+    const rows = {};
+    Object.keys(s.available_frames || {}).forEach((k) => {
+      const i = this.frameInfo(k); if (!i.n) return; const r = (rows[i.n] ||= { all: 0, on: 0, print: 0, social: 0 });
+      r.all++; if (en.has(k) || k === act) { r.on++; i.size === '9:16' ? r.social++ : r.print++; }
+    });
+    const ns = Object.keys(rows).map(Number).sort((a, b) => a - b);
+    box.innerHTML = '<table class="ap-table" style="margin:6px 0 10px"><tr><th>Jumlah foto</th><th>Frame</th><th>Tayang</th><th>Tampil di kios</th><th>Cetak A4/A5</th><th>Sosmed 9:16</th><th>Status</th></tr>' + ns.map((n) => {
+      const r = rows[n], shown = Math.min(r.on, mx);
+      const st = !r.on ? '<span style="color:#f87171">⚠ kosong: pilihan ' + n + ' foto tidak muncul di kios</span>' : r.on > mx ? '<span style="color:#f2c77c">⚠ ' + (r.on - mx) + ' frame tidak tampil (batas ' + mx + ')</span>' : '<span style="color:#86efac">✓ semua tampil</span>';
+      return '<tr><td><b>' + n + ' foto</b></td><td>' + r.all + '</td><td>' + r.on + '</td><td><b>' + shown + '</b></td><td>' + r.print + '</td><td>' + r.social + '</td><td>' + st + '</td></tr>';
+    }).join('') + '</table>';
+  };
+
   P.refreshGallery = function () {
     const body = document.getElementById('fg-body'); if (!body) return;
     const s = this.tabData.settings, fr = s.available_frames || {}, en = this.enabledSet(), act = s.active_frame, f = this.fv();
     const keys = this.frameKeysFiltered(), pages = Math.max(1, Math.ceil(keys.length / f.per)); f.page = Math.min(f.page, pages);
     const view = keys.slice((f.page - 1) * f.per, f.page * f.per);
+    this.fgMatrix();
     document.getElementById('fg-count').textContent = keys.length + (keys.length !== Object.keys(fr).length ? ' / ' + Object.keys(fr).length : '');
     document.getElementById('fq-n').textContent = en.size;
     const sel = [...f.sel].filter((k) => fr[k]); f.sel = new Set(sel);
@@ -417,7 +437,7 @@
       else if (t.id === 'fq-sort') { f().sort = t.value; re(); }
       else if (t.id === 'fq-group') { f().group = t.value; re(); }
       else if (t.id === 'fq-per') { f().per = +t.value; re(); }
-      else if (t.id === 'fq-max') this.markFrameDirty();
+      else if (t.id === 'fq-max') { this.markFrameDirty(); this.fgMatrix(); }
       else if (t.classList.contains('fg-on')) { t.checked ? this.enabledSet().add(k) : this.enabledSet().delete(k); document.getElementById('fq-n').textContent = this.enabledSet().size; this.markFrameDirty(); if (f().tab !== 'all') this.refreshGallery(); }
       else if (t.classList.contains('fg-sel')) { t.checked ? f().sel.add(k) : f().sel.delete(k); this.refreshGallery(); }
       else if (t.id === 'fg-selall') { this.frameKeysFiltered().slice((f().page - 1) * f().per, f().page * f().per).forEach((x) => t.checked ? f().sel.add(x) : f().sel.delete(x)); this.refreshGallery(); }

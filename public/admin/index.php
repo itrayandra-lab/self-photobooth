@@ -190,7 +190,8 @@ header('Surrogate-Control: no-store');
     .fcard.is-act { border-color:var(--ap-purple); box-shadow:0 0 0 1px var(--ap-purple); }
     .fcard.is-off img { opacity:.45; }
     .fcard img { width:100%; aspect-ratio:3/4; object-fit:contain; background:#050f22; }
-    .fcard .fsel { position:absolute; top:8px; left:8px; background:#000a; border-radius:6px; padding:3px 5px; }
+    .fcard .fsel { position:absolute; top:8px; left:8px; z-index:3; background:#000c; border-radius:6px; padding:6px 7px; cursor:pointer; line-height:0; }
+    .fcard .fsel input { width:18px; height:18px; cursor:pointer; }
     .fbadge { position:absolute; top:8px; right:8px; background:var(--ap-purple); color:#0b1d3a; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; }
     .fbody { padding:10px; display:flex; flex-direction:column; gap:3px; flex:1; }
     .fbody b { font-size:12px; color:var(--ap-text-primary); line-height:1.3; }
